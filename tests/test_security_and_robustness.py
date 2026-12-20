@@ -155,3 +155,12 @@ def test_assistant_explains_active_storm_simulation():
     assert "89%" in body["answer"]
     assert "SITISHA" in body["answer"]
     assert any(ev.get("data_source") == "simulation" for ev in body["evidence"])
+
+
+def test_risk_rain_demo_mode_serves_deterministic_persistence_baseline():
+    res = client.get("/risk/rain")
+    assert res.status_code == 200
+    body = res.json()
+    if not api_main.store.using_real_gold:
+        assert api_main.store.rain_model.trained is False
+        assert body["model_label"] == "demo mode: persistence baseline"

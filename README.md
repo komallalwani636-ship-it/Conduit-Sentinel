@@ -31,7 +31,7 @@ It processes weather telemetry through a **Medallion data pipeline (Bronze → S
 | Medallion pipeline, QC checks (range, dual-gauge cross-check, spike, flatline) | **Implemented** (`src/processing/qc.py`, `src/processing/features.py`) |
 | FAO-56 Penman-Monteith ET₀ & 7-day crop water balance | **Implemented** (`src/models/et0.py`) |
 | WBGT heat-stress classification & decision rules | **Implemented** (`src/models/heat.py`, `src/decision/rules.py`) |
-| Rain-risk model (`LightGBM` + persistence fallback) | **Implemented** (`src/models/rain_risk.py`); currently falls back to persistence/labelled demo climatology when live Conduit Parquet data is absent |
+| Rain-risk model (`LightGBM` + persistence fallback) | **Implemented** (`src/models/rain_risk.py`); offline ERA5 walk-forward evaluated separately (`docs/validation_report.md`), while fresh-clone/demo deployments without `data/gold/features.parquet` serve **`demo mode: persistence baseline`** (persistence + Open-Meteo probability) |
 | FastAPI backend & Telegram alerting | **Implemented** (`src/api/main.py`, `src/alerts/telegram.py`); Telegram requires `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID` |
 | Ask Sentinel deterministic offline agro-engine | **Implemented** (`src/llm/explainer.py`); runs with zero API keys |
 | Ask Sentinel cloud LLM tier (Groq / Gemini) | **Implemented** (optional; requires server-side `GROQ_API_KEY` or `GEMINI_API_KEY`) |
@@ -66,7 +66,7 @@ Conduit Sentinel pairs **physics-first agronomy** with **transparent AI explanat
 ## 3. AI Implementation
 
 ### Machine Learning & Physical Models
-- **M1 — Rain-Risk Model (`src/models/rain_risk.py`):** Monotone-constrained `LightGBM` classifier (`lightgbm==4.3.0`) predicting `p_rain_3h` and `p_rain_24h` from rolling pressure tendencies, rainfall accumulations, humidity/temperature deltas, wind gust ratio, diurnal encodings, and Open-Meteo features. Falls back cleanly to rolling rainfall persistence combined with NWP probability when untrained. See [`docs/validation_report.md`](docs/validation_report.md) for current validation status.
+- **M1 — Rain-Risk Model (`src/models/rain_risk.py`):** Monotone-constrained `LightGBM` classifier (`lightgbm==4.3.0`) predicting `p_rain_3h` and `p_rain_24h`. **Offline evaluation vs. live serving:** walk-forward metrics in [`docs/validation_report.md`](docs/validation_report.md) evaluate the `LightGBM` approach offline on 17,520 hourly Open-Meteo ERA5 `historical_surrogate` rows; at runtime, `AppStore` trains `LightGBM` only when real `data/gold/features.parquet` exists, and otherwise serves deterministic **`demo mode: persistence baseline`** (rolling rainfall persistence + `om_precip_prob`) so fresh-clone/demo deployments never train on synthetic demo rows.
 - **M2 — Anomaly Detection (`src/models/anomaly.py`):** Rolling z-score anomaly scoring and dual-gauge fault flagging.
 - **M3 — Radiation Calibration (`src/models/radiation_cal.py`):** Solar irradiance calibration support using NASA POWER climatology.
 - **M4 — FAO-56 ET₀ & Soil Water Balance (`src/models/et0.py`):** Crop- and stage-specific `Kc` coefficients and 7-day irrigation schedule with rain-hold logic.

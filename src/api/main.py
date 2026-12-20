@@ -210,6 +210,7 @@ def risk_rain():
         "p_rain_24h": pred.p_rain_24h,
         "feature_timestamp_utc": ts.isoformat() if hasattr(ts, "isoformat") else str(ts) if ts else None,
         "data_quality_warning": pred.data_quality_warning,
+        "model_label": store.rain_model_label,
     }
 
 

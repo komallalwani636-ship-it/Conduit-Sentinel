@@ -35,6 +35,7 @@ class RainRiskResponse(BaseModel):
     p_rain_24h: float
     feature_timestamp_utc: Optional[str] = None
     data_quality_warning: Optional[str] = None
+    model_label: str = "demo mode: persistence baseline"
 
 
 class IrrigationResponse(BaseModel):

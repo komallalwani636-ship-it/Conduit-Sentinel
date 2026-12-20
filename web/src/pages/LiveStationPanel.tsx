@@ -111,6 +111,7 @@ export function LiveStationPanel() {
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             <StatChip label="Rain 3h" value={rainPct3h} color={rainColor3h} />
             <StatChip label="Rain 24h" value={rainPct24h} />
+            <StatChip label="Rain Model" value={rain?.model_label || "demo mode: persistence baseline"} color="#64748b" />
             <StatChip
               label="ET₀ Today"
               value={

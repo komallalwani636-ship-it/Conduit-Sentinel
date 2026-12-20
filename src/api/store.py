@@ -22,11 +22,17 @@ class AppStore:
     def __init__(self) -> None:
         self.storage_fallback = "local_parquet"
         self.silver = self._load_silver()
+        self.using_real_gold = (GOLD_DIR / "features.parquet").exists()
         self.gold = self._load_gold()
         self.rain_model = RainRiskModel()
         self.anomaly = AnomalyModel()
-        if not self.gold.empty:
+        if self.using_real_gold and not self.gold.empty:
             self.rain_model.train(self.gold)
+        self.rain_model_label = (
+            "LightGBM (trained on features.parquet)"
+            if self.rain_model.trained
+            else "demo mode: persistence baseline"
+        )
         if "temp_sht_c" in self.silver.columns:
             self.anomaly.fit(self.silver["temp_sht_c"].dropna().tolist())
         self.et0_model = ET0Model()

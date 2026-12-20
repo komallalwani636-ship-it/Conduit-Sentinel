@@ -30,7 +30,7 @@ const PIPELINE_STAGES = [
     step: "03",
     tag: "PHYSICS-GUIDED ML",
     title: "Models M1–M5 (Deterministic & Offline)",
-    desc: "Combines machine learning with environmental physics: M1 Monotone LightGBM 3h/24h rain risk, M2 Isolation Forest sensor drift detection, M3 SI1145 Ridge solar irradiance calibration (NASA POWER surrogate), M4 FAO-56 Penman-Monteith evapotranspiration, and M5 ISO 7933 WBGT heat stress index.",
+    desc: "Combines environmental physics with ML: M1 rain risk (LightGBM trained when real features.parquet is present; demo mode serves deterministic persistence + Open-Meteo probability, while LightGBM is evaluated offline on ERA5), M2 Isolation Forest anomaly detection, M3 SI1145 Ridge solar calibration, M4 FAO-56 Penman-Monteith ET₀, and M5 WBGT heat index.",
     metric: (s: any) => `${s.rainRisk?.p_rain_3h != null ? Math.round(s.rainRisk.p_rain_3h * 100) : 8}% Rain Risk (3h)`,
     color: "#b25e02",
     bg: "rgba(255, 159, 10, 0.12)",

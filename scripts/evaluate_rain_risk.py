@@ -377,12 +377,13 @@ Distinct rain event onsets (`precipitation ≥ 1.0 mm/h` preceded by a dry hour,
     MODEL_CARD_MD.write_text(
         f"""# M1 RainRisk Model Card
 
-- **Model backend evaluated:** `{MODEL_BACKEND}` (`n_estimators/max_iter=40`, `max_depth=3`, `learning_rate=0.1`, monotone `+1` on `rain_3h`)
+- **Offline evaluation (not live-served in demo):** `{MODEL_BACKEND}` (`n_estimators/max_iter=40`, `max_depth=3`, `learning_rate=0.1`, monotone `+1` on `rain_3h`) evaluated walk-forward on Open-Meteo ERA5 `historical_surrogate` (`{meta['first_timestamp_utc'][:10]}` to `{meta['last_timestamp_utc'][:10]}`, {meta['row_count']} hourly rows; **NOT live Conduit station data**).
 - **Geographic scope:** JKUAT Conduit station coordinates (`-1.096`, `37.014` surrogate; `-1.0982`, `37.0144` station constant)
-- **Evaluation data:** `historical_surrogate` — Open-Meteo ERA5 reanalysis (`{meta['first_timestamp_utc'][:10]}` to `{meta['last_timestamp_utc'][:10]}`, {meta['row_count']} hourly rows). **NOT live Conduit station data.**
 - **3h walk-forward metrics (vs persistence):** PR-AUC = **{res_3h['lgb_pr_auc']:.4f}** (vs {res_3h['persist_pr_auc']:.4f}), Brier = **{res_3h['lgb_brier']:.4f}** (vs {res_3h['persist_brier']:.4f})
 - **24h walk-forward metrics (vs persistence):** PR-AUC = **{res_24h['lgb_pr_auc']:.4f}** (vs {res_24h['persist_pr_auc']:.4f}), Brier = **{res_24h['lgb_brier']:.4f}** (vs {res_24h['persist_brier']:.4f})
-- **Fallback:** Rolling rainfall persistence combined with NWP probability when LightGBM is untrained or data is sparse.
+- **Serving behavior:**
+  - When real `data/gold/features.parquet` exists and `lightgbm` is installed: trains and serves `LightGBM`.
+  - Without `data/gold/features.parquet` (all fresh-clone / demo deployments): serves deterministic **`demo mode: persistence baseline`** (`max(clip(rain_3h / 5.0, 0, 1), om_precip_prob)`), never training on synthetic demo data.
 - **Full report:** See [`docs/validation_report.md`](../../docs/validation_report.md).
 """,
         encoding="utf-8",

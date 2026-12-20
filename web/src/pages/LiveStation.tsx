@@ -580,6 +580,9 @@ export function LiveStation() {
                 <span style={{ fontSize: 12, fontWeight: 600, color: "#1d1d1f" }}>3h Rain Risk: {rainPct3h}%</span>
                 <span style={{ fontSize: 12, color: "#86868b" }}>24h: {rainPct24h}%</span>
               </div>
+              <p style={{ fontSize: 11, color: "#6e6e73", margin: "0 0 6px 0" }}>
+                Model: {state.isSimulated ? "simulated preset" : (rain?.model_label || "demo mode: persistence baseline")}
+              </p>
               <div style={{ height: 4, background: "rgba(0, 0, 0, 0.08)", borderRadius: 2, overflow: "hidden" }}>
                 <div
                   style={{
