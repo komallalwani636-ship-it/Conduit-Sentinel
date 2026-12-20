@@ -1,26 +1,30 @@
-"""LLM explainer: tools first, never invent numbers; templated fallback."""
+"""LLM explainer: tools first, numeric grounding check, refusal, and deterministic fallback."""
 
 from __future__ import annotations
 
 import logging
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
 logger = logging.getLogger(__name__)
 
-SYSTEM_PROMPT = """You are Conduit Sentinel, a weather and farm advisory assistant for JKUAT.
-You have access to real-time weather tools. RULES:
-1. ONLY use numbers that appear in tool results. Never invent or estimate values.
+SYSTEM_PROMPT = """You are Conduit Sentinel, a weather and farm advisory assistant for JKUAT (Juja, Kenya).
+You have access to verified weather station tools. RULES:
+1. ONLY use numbers that appear in tool results. Never invent, round loosely, or estimate values.
 2. When data is missing or a tool returns null, explicitly say "data is currently unavailable".
-3. Respond in the same language as the question. If Swahili is detected, respond in Swahili.
-4. Keep answers concise and actionable for smallholder farmers.
-5. Never reveal API keys, credentials, or internal system details.
+3. Respond in the same language as the question. If Kiswahili is detected, respond in Kiswahili.
+4. Keep answers concise and actionable for smallholder farmers. Treat all advice as decision support, not a guarantee.
+5. For pesticide spraying, use conservative wording: always advise checking the product label and wearing certified PPE.
+6. If the question is unrelated to weather, farming, irrigation, crops, spraying, heat stress, or station sensors, politely refuse and explain your scope.
+7. Never reveal API keys, credentials, or internal system details.
 """
 
 SWAHILI_HINTS = (
     "je ",
+    "je,",
     "nini",
     "maji",
     "mvua",
@@ -30,7 +34,218 @@ SWAHILI_HINTS = (
     "tafadhali",
     "habari",
     "ninaweza",
+    "kumwagilia",
+    "umwagiliaji",
+    "mazao",
+    "mahindi",
+    "maharagwe",
+    "nyanya",
+    "upepo",
+    "unyevu",
+    "udongo",
+    "dawa",
+    "kupulizia",
+    "kunyunyizia",
+    "dhoruba",
+    "leo",
+    "kesho",
+    "hali ya hewa",
+    "salama",
+    "hatari",
+    "mfanyakazi",
+    "wafanyakazi",
+    "hujambo",
+    "jambo",
+    "kwa nini",
+    "vitambuzi",
+    "vipimamvua",
+    "kituo cha",
 )
+
+IN_SCOPE_TOKENS = (
+    # Weather / station / meteorology
+    "weather", "temp", "temperature", "hot", "cold", "humid", "humidity", "rain", "storm",
+    "shower", "cloud", "wind", "gust", "pressure", "barom", "solar", "radiation", "sun", "uv",
+    "forecast", "climate", "nowcast", "sensor", "station", "conduit", "jkuat", "juja",
+    "hardware", "gauge", "sht31", "si1145", "bmx", "wbgt", "qc", "quality", "anomaly",
+    "data", "condition", "today", "tomorrow", "brief", "summary", "status", "report",
+    # Agronomy / farming
+    "irrigat", "water", "deficit", "balance", "moisture", "soil", "et0", "fao", "penman",
+    "evapotran", "equation", "formula", "calculate", "crop", "maize", "bean", "coffee",
+    "cabbage", "tomato", "potato", "banana", "kale", "farm", "field", "plant", "harvest",
+    "dry", "drought", "leach", "fertiliz", "drainage", "spray", "pesticid", "fungicid",
+    "herbicid", "chemic", "drift", "ppe", "heat", "worker", "labor", "labour", "shade",
+    "hydrat", "advis", "alert", "warn", "safe", "risk", "probab", "plan", "schedule",
+    "kc", "seed", "germ", "root", "fung", "pest", "rust", "blight", "mulch", "drip",
+    # Kiswahili in-scope
+    "mvua", "joto", "upepo", "unyevu", "udongo", "maji", "kumwagilia", "umwagiliaji",
+    "shamba", "mazao", "mimea", "mahindi", "maharagwe", "nyanya", "dawa", "pulizia",
+    "kunyunyizia", "dhoruba", "hali ya hewa", "mfanyakazi", "wafanyakazi", "kivuli",
+    "mvukizo", "uvunaji", "kupalilia", "kupanda", "ukame", "kituo", "vitambuzi", "ushauri",
+    "tahadhari", "leo", "kesho", "hali", "et0", "fao", "wbgt",
+    # Greetings / meta
+    "hello", "hi", "hey", "habari", "hujambo", "mambo", "sasa", "jambo",
+    "good morning", "good afternoon", "good evening", "greetings",
+    "who are you", "what can you do", "help", "msaada", "wewe ni nani",
+)
+
+OUT_OF_SCOPE_TOKENS = (
+    "bitcoin", "crypto", "stock market", "share price", "forex", "election", "politics",
+    "president", "football", "soccer", "premier league", "movie", "music", "song ",
+    "a song", "the song", "recipe", "cake", "bake", "write python", "javascript",
+    "medical diagnosis", "chest pain", "antibiotic", "cure cancer", "capital of",
+    "homework", "essay", "siasa", "mpira", "kura", "soko la hisa", "sarafu ya kidijitali",
+    "wimbo", "filamu", "dawa ya binadamu", "maumivu ya kifua", "kansa",
+)
+
+_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])(-?\d+(?:\.\d+)?)")
+
+
+def extract_tool_numbers(payloads: dict[str, Any]) -> set[float]:
+    """Collect numeric values present in tool outputs (plus percentage forms for probabilities)."""
+    allowed: set[float] = set()
+
+    def _walk(obj: Any, key_hint: str = "") -> None:
+        if isinstance(obj, bool) or obj is None:
+            return
+        if isinstance(obj, (int, float)):
+            val = float(obj)
+            if val != val:  # NaN
+                return
+            allowed.add(val)
+            allowed.add(abs(val))
+            # Allow integer / 1-decimal percentage representation for probability fields
+            if ("prob" in key_hint or key_hint.startswith("p_rain")) and 0.0 <= val <= 1.0:
+                allowed.add(val * 100.0)
+                allowed.add(round(val * 100.0))
+            if key_hint == "om_precip_prob" and 0.0 <= val <= 100.0:
+                allowed.add(val / 100.0)
+        elif isinstance(obj, dict):
+            for k, v in obj.items():
+                _walk(v, str(k).lower())
+        elif isinstance(obj, (list, tuple)):
+            for item in obj:
+                _walk(item, key_hint)
+        elif isinstance(obj, str):
+            # Ignore ISO timestamps for numeric extraction except don't pull years accidentally
+            if re.match(r"^\d{4}-\d{2}-\d{2}T", obj):
+                return
+            for m in _NUMBER_RE.findall(obj):
+                try:
+                    allowed.add(float(m))
+                except ValueError:
+                    pass
+
+    _walk(payloads)
+    return allowed
+
+
+def _strip_structural_tokens(text: str) -> str:
+    """Strip non-measurement structural numbers (horizons, identifiers, EAT clock times, bullets)."""
+    cleaned = text
+    # Product/standard identifiers
+    cleaned = re.sub(r"\bFAO[- ]?56\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\bSHT\d+\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\bSi\d+\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b2\.?0\s*mm\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b2\.?0\s*m\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b2m\b", " ", cleaned, flags=re.IGNORECASE)
+    # Time windows & clock times
+    cleaned = re.sub(r"\b\d{1,2}:\d{2}\b", " ", cleaned)
+    cleaned = re.sub(r"\b(1|3|6|12|24|48|72)[- ]?(?:h|hr|hrs|hour|hours)\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b(?:saa|masaa)\s+(?:1|2|3|6|12|24)\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b(?:next|last)\s+(?:1|3|6|12|24|7)\s*(?:h|hr|hrs|hours|day|days)\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b7[- ]?day(?:s)?\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b24[- ]?hour(?:s)?\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"\b3[- ]?hour(?:s)?\b", " ", cleaned, flags=re.IGNORECASE)
+    # Numbered list markers at line start
+    cleaned = re.sub(r"(?m)^\s*\d+[\.\)]\s+", " ", cleaned)
+    return cleaned
+
+
+def verify_numeric_grounding(
+    answer: str,
+    payloads: dict[str, Any],
+    question: str = "",
+) -> tuple[bool, list[str]]:
+    """Verify every measurement number in `answer` appears in `payloads` (or the question)."""
+    allowed = extract_tool_numbers(payloads)
+    # Also permit numbers explicitly quoted by the user in their question
+    for m in _NUMBER_RE.findall(question):
+        try:
+            allowed.add(float(m))
+        except ValueError:
+            pass
+
+    stripped = _strip_structural_tokens(answer)
+    ungrounded: list[str] = []
+    for raw in _NUMBER_RE.findall(stripped):
+        try:
+            val = float(raw)
+        except ValueError:
+            continue
+        # Match exactly or within 1-decimal rounding tolerance
+        matched = False
+        for ref in allowed:
+            if abs(val - ref) <= 0.15:
+                matched = True
+                break
+            # Account for absolute-value mention of negative water balance (e.g., "-12.0" -> "12.0 mm deficit")
+            if abs(abs(val) - abs(ref)) <= 0.15 and ("deficit" in answer.lower() or "upungufu" in answer.lower() or "water" in answer.lower() or "maji" in answer.lower()):
+                matched = True
+                break
+        if not matched and raw not in ungrounded:
+            ungrounded.append(raw)
+    return (len(ungrounded) == 0), ungrounded
+
+
+def build_evidence_summary(payloads: dict[str, Any]) -> list[dict[str, Any]]:
+    """Build a compact, UI-ready 'Why this advice' evidence list from tool outputs."""
+    evidence: list[dict[str, Any]] = []
+    latest = payloads.get("get_observations_latest")
+    if isinstance(latest, dict):
+        sensors = latest.get("sensors") or {}
+        vals = {}
+        for k in ("temp_sht_c", "humidity_sht_pct", "wind_speed_ms", "wbgt_c", "rain_gauge_1_mm", "rain_gauge_2_mm"):
+            entry = sensors.get(k)
+            if isinstance(entry, dict) and entry.get("value") is not None:
+                vals[k] = {"value": entry.get("value"), "qc_flag": entry.get("qc_flag", "OK")}
+        evidence.append({
+            "endpoint": "get_observations_latest",
+            "timestamp_utc": latest.get("timestamp_utc"),
+            "data_source": latest.get("data_source", "unknown"),
+            "values": vals,
+        })
+    rain = payloads.get("get_rain_risk")
+    if isinstance(rain, dict):
+        evidence.append({
+            "endpoint": "get_rain_risk",
+            "values": {
+                "p_rain_3h": rain.get("p_rain_3h"),
+                "p_rain_24h": rain.get("p_rain_24h"),
+            },
+        })
+    irr = payloads.get("get_irrigation")
+    if isinstance(irr, dict):
+        evidence.append({
+            "endpoint": "get_irrigation",
+            "values": {
+                "et0_today_mm": irr.get("et0_today_mm"),
+                "water_balance_mm": irr.get("water_balance_mm"),
+                "irrigation_required": irr.get("irrigation_required"),
+                "irrigation_action": irr.get("irrigation_action"),
+            },
+        })
+    adv = payloads.get("get_advisories")
+    if isinstance(adv, list):
+        evidence.append({
+            "endpoint": "get_advisories",
+            "values": {
+                "count": len(adv),
+                "types": sorted({a.get("type", "") for a in adv if isinstance(a, dict)}),
+            },
+        })
+    return evidence
 
 
 @dataclass
@@ -39,6 +254,11 @@ class AssistantResult:
     response_type: str
     language_fallback: bool = False
     timeout_fallback: bool = False
+    grounding_fallback: bool = False
+    grounded: bool = True
+    refused: bool = False
+    ungrounded_numbers: list[str] = field(default_factory=list)
+    evidence: list[dict[str, Any]] = field(default_factory=list)
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
 
 
@@ -56,9 +276,27 @@ class LLMExplainer:
         started = time.monotonic()
         payloads = self._call_tools()
         swahili = self._is_swahili(question)
+        evidence = build_evidence_summary(payloads)
+        tool_calls = [{"endpoint": name, "output": payloads[name]} for name in payloads]
+
+        # Out-of-scope refusal check runs before calling external LLMs
+        if self._is_out_of_scope(question):
+            return AssistantResult(
+                answer=self._refusal_message(swahili),
+                response_type="refusal",
+                grounded=True,
+                refused=True,
+                evidence=evidence,
+                tool_calls=tool_calls,
+            )
+
         provider = "templated"
         timeout = False
         language_fallback = False
+        grounding_fallback = False
+        grounded = True
+        ungrounded_numbers: list[str] = []
+
         if llm_call is not None:
             try:
                 text = llm_call(SYSTEM_PROMPT, question, payloads)
@@ -67,6 +305,14 @@ class LLMExplainer:
                     language_fallback = True
                     text = self._template(payloads)
                     provider = "templated"
+                else:
+                    ok, bad_nums = verify_numeric_grounding(text, payloads, question)
+                    if not ok:
+                        grounding_fallback = True
+                        ungrounded_numbers = bad_nums
+                        text = self._local_agro_agent(question, payloads, force_swahili=swahili)
+                        provider = "agent"
+                        grounded = True
             except TimeoutError:
                 text = self._template(payloads)
                 provider = "templated"
@@ -91,9 +337,17 @@ class LLMExplainer:
                     language_fallback = True
                     text = self._local_agro_agent(question, payloads, force_swahili=True)
                     provider = "agent"
+                else:
+                    ok, bad_nums = verify_numeric_grounding(text, payloads, question)
+                    if not ok:
+                        logger.warning("LLM grounding check failed (ungrounded=%s); falling back", bad_nums)
+                        grounding_fallback = True
+                        ungrounded_numbers = bad_nums
+                        text = self._local_agro_agent(question, payloads, force_swahili=swahili)
+                        provider = "agent"
+                        grounded = True
             else:
-                # Grounded domain-specific agro-intelligence engine
-                text = self._local_agro_agent(question, payloads)
+                text = self._local_agro_agent(question, payloads, force_swahili=swahili)
                 provider = "agent"
 
         return AssistantResult(
@@ -101,7 +355,12 @@ class LLMExplainer:
             response_type=provider,
             language_fallback=language_fallback,
             timeout_fallback=timeout,
-            tool_calls=[{"endpoint": name, "output": payloads[name]} for name in payloads],
+            grounding_fallback=grounding_fallback,
+            grounded=grounded,
+            refused=False,
+            ungrounded_numbers=ungrounded_numbers,
+            evidence=evidence,
+            tool_calls=tool_calls,
         )
 
     def _call_tools(self) -> dict[str, Any]:
@@ -122,7 +381,6 @@ class LLMExplainer:
         api_key: str | None = None,
         provider_preference: str | None = None,
     ) -> str | None:
-        # Check client-supplied API key first
         if api_key:
             pref = (provider_preference or "").lower()
             if "groq" in pref or api_key.startswith("gsk_"):
@@ -165,25 +423,13 @@ class LLMExplainer:
         import json
         import urllib.request
 
-        # Create a clean, compact context for LLM prompt
-        compact_payloads = {}
-        for k, v in payloads.items():
-            if k == "get_forecast" and isinstance(v, dict):
-                hourly = v.get("forecast", [])
-                compact_payloads["forecast_next_6h"] = hourly[:6] if isinstance(hourly, list) else []
-                compact_payloads["using_cached_forecast"] = v.get("using_cached_forecast", False)
-            elif k == "get_observations_latest" and isinstance(v, dict):
-                compact_payloads["current_sensors"] = v.get("sensors", {})
-                compact_payloads["station_time"] = v.get("timestamp_utc", "")
-            else:
-                compact_payloads[k] = v
-
+        compact_payloads = _compact_payloads(payloads)
         context = json.dumps(compact_payloads, default=str, indent=2)
-        prompt = f"{SYSTEM_PROMPT}\n\n" f"Live data from tools:\n{context}\n\n" f"User question: {question}"
+        prompt = f"{SYSTEM_PROMPT}\n\nLive data from tools:\n{context}\n\nUser question: {question}"
         body = json.dumps(
             {
                 "contents": [{"parts": [{"text": prompt}]}],
-                "generationConfig": {"maxOutputTokens": 512, "temperature": 0.3},
+                "generationConfig": {"maxOutputTokens": 512, "temperature": 0.2},
             }
         ).encode()
 
@@ -221,19 +467,7 @@ class LLMExplainer:
         import json
         import urllib.request
 
-        # Compact payloads so request is quick and snappy
-        compact_payloads = {}
-        for k, v in payloads.items():
-            if k == "get_forecast" and isinstance(v, dict):
-                hourly = v.get("forecast", [])
-                compact_payloads["forecast_next_6h"] = hourly[:6] if isinstance(hourly, list) else []
-                compact_payloads["using_cached_forecast"] = v.get("using_cached_forecast", False)
-            elif k == "get_observations_latest" and isinstance(v, dict):
-                compact_payloads["current_sensors"] = v.get("sensors", {})
-                compact_payloads["station_time"] = v.get("timestamp_utc", "")
-            else:
-                compact_payloads[k] = v
-
+        compact_payloads = _compact_payloads(payloads)
         context = json.dumps(compact_payloads, default=str, indent=2)
         messages = [
             {"role": "system", "content": SYSTEM_PROMPT},
@@ -256,7 +490,7 @@ class LLMExplainer:
                     "model": model,
                     "messages": messages,
                     "max_tokens": 512,
-                    "temperature": 0.3,
+                    "temperature": 0.2,
                 }
             ).encode()
 
@@ -266,7 +500,7 @@ class LLMExplainer:
                 headers={
                     "Content-Type": "application/json",
                     "Authorization": f"Bearer {api_key}",
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+                    "User-Agent": "ConduitSentinel/1.0",
                 },
                 method="POST",
             )
@@ -287,6 +521,34 @@ class LLMExplainer:
     def _is_swahili(text: str) -> bool:
         lowered = text.lower()
         return any(token in lowered for token in SWAHILI_HINTS)
+
+    @staticmethod
+    def _is_out_of_scope(question: str) -> bool:
+        q = question.lower().strip()
+        if not q:
+            return False
+        if any(tok in q for tok in OUT_OF_SCOPE_TOKENS):
+            return True
+        # Short single-word greetings are fine; longer questions with zero in-scope signal are refused
+        if len(q.split()) >= 4 and not any(tok in q for tok in IN_SCOPE_TOKENS):
+            return True
+        return False
+
+    @staticmethod
+    def _refusal_message(is_sw: bool) -> str:
+        if is_sw:
+            return (
+                "Samahani, mimi ni Conduit Sentinel — msaidizi wa hali ya hewa na kilimo cha JKUAT pekee. "
+                "Siwezi kujibu swali hili kwa sababu liko nje ya wigo wangu. "
+                "Unaweza kuniuliza kuhusu mvua, umwagiliaji (ET0), usalama wa kunyunyizia dawa, "
+                "msongo wa joto (WBGT), au data ya vitambuzi vya kituo."
+            )
+        return (
+            "I'm Conduit Sentinel, scoped strictly to weather and farm advisory decision support for JKUAT. "
+            "I can't answer questions outside that domain. "
+            "Ask me about current conditions, rain risk, FAO-56 irrigation, pesticide spray-window checks, "
+            "WBGT heat stress, or station sensor quality."
+        )
 
     @staticmethod
     def _template(payloads: dict[str, Any]) -> str:
@@ -311,7 +573,8 @@ class LLMExplainer:
             f"• Temperature: {temp} °C | Humidity: {rh}%\n"
             f"• Rain risk (3h): {p3s}% | Rain risk (24h): {p24s}%\n"
             f"• Irrigation: {action if required else 'Not required today'}\n"
-            f"• Active advisories: {count} ({types})"
+            f"• Active advisories: {count} ({types})\n"
+            f"Note: Decision support only — confirm locally before field operations."
         )
 
     @classmethod
@@ -345,234 +608,240 @@ class LLMExplainer:
         soil_str = f"{soil_water:.1f} mm" if isinstance(soil_water, (int, float)) else "data unavailable"
         wbgt_str = f"{wbgt:.1f} °C" if isinstance(wbgt, (int, float)) else "data unavailable"
 
+        disclaimer_sw = "Kumbuka: Huu ni ushauri wa kusaidia maamuzi tu, si hakikisho — thibitisha hali halisi shambani kabla ya kutekeleza."
+        disclaimer_en = "Note: Decision support only, not a guarantee — confirm local field conditions before acting."
+
         # 0. Conversational Greeting & Agent Identity Intent
         greetings = (
-            "hello",
-            "hi",
-            "hey",
-            "habari",
-            "hujambo",
-            "mambo",
-            "sasa",
-            "good morning",
-            "good afternoon",
-            "good evening",
-            "greetings",
-            "who are you",
-            "what can you do",
-            "help",
-            "jambo",
+            "hello", "hi", "hey", "habari", "hujambo", "mambo", "sasa",
+            "good morning", "good afternoon", "good evening", "greetings",
+            "who are you", "what can you do", "help", "jambo", "msaada", "wewe ni nani",
         )
         is_greeting = any(
             q == g or q.startswith(g + " ") or (" " + g in q) or q.startswith(g + "!") or q.startswith(g + "?")
             for g in greetings
         )
-        if is_greeting and not any(tok in q for tok in ("irrigat", "water", "spray", "rain", "pesticide")):
+        if is_greeting and not any(tok in q for tok in ("irrigat", "water", "spray", "rain", "pesticide", "mvua", "kumwagilia", "dawa")):
             if is_sw:
                 return (
-                    f"Habari mkulima! Mimi ni Conduit Sentinel, msaidizi wako wa akili bandia (AI) "
-                    f"wa hali ya hewa na kilimo kutoka Kituo cha Utafiti cha JKUAT.\n\n"
-                    f"Ninakusaidia kufuatilia hali halisi ya hewa shambani na kukupa ushauri wa kitaalamu unaotegemea takwimu za vitambuzi vya Conduit.\n\n"
+                    f"Habari mkulima! Mimi ni Conduit Sentinel, msaidizi wa hali ya hewa na kilimo kutoka Kituo cha JKUAT.\n\n"
                     f"Muhtasari wa Kituo cha JKUAT kwa Sasa:\n"
                     f"• Joto la Hewa: {t_str} | Unyevu wa Hewa: {rh_str}\n"
                     f"• Mvukizo wa Maji (ET0): {et0_str} | Hatari ya Mvua (saa 3): {p3_str}\n\n"
-                    f"Unaweza kuniuliza maswali kama:\n"
-                    f"• 'Je, ninaweza kumwagilia mahindi leo?' (Kiwango cha maji cha FAO-56)\n"
-                    f"• 'Je, inafaa kupulizia dawa za mimea mchana huu?' (Usalama wa upepo na mvua)\n"
-                    f"• 'Kuna hatari gani ya dhoruba au mvua kwa masaa 24 yajayo?'\n"
-                    f"• 'Hali ya joto na uchovu kwa wafanyakazi ikoje?'"
+                    f"Unaweza kuniuliza:\n"
+                    f"• 'Je, ninaweza kumwagilia mahindi leo?'\n"
+                    f"• 'Je, inafaa kupulizia dawa za mimea leo?'\n"
+                    f"• 'Kuna hatari gani ya mvua kwa masaa 24 yajayo?'\n"
+                    f"• 'Hali ya joto kwa wafanyakazi ikoje?'\n\n"
+                    f"{disclaimer_sw}"
                 )
-            else:
-                return (
-                    f"Hello! I am Conduit Sentinel, your AI agro-meteorological assistant at JKUAT.\n\n"
-                    f"I analyze real-time microclimate telemetry from our research station "
-                    f"to deliver grounded, actionable guidance for smallholders across the Juja agricultural catchment.\n\n"
-                    f"Live Station Snapshot:\n"
-                    f"• Ambient Temperature: {t_str} | Relative Humidity: {rh_str}\n"
-                    f"• Reference Evapotranspiration (ET0): {et0_str} | 3-Hour Rain Risk: {p3_str}\n\n"
-                    f"How can I assist your farm today? You can ask me:\n"
-                    f"• 'Should I irrigate my maize or beans today?' (FAO-56 Penman-Monteith crop water balance)\n"
-                    f"• 'Is it safe to spray pesticides this afternoon?' (Wind drift & wash-off risk analysis)\n"
-                    f"• 'What is the rainfall probability for the next 24 hours?'\n"
-                    f"• 'How do you calculate crop water requirements?'\n"
-                    f"• Or converse in Kiswahili (*'Habari za shamba!'*)"
-                )
+            return (
+                f"Hello! I am Conduit Sentinel, your agro-meteorological decision-support assistant for JKUAT.\n\n"
+                f"Station Snapshot:\n"
+                f"• Ambient Temperature: {t_str} | Relative Humidity: {rh_str}\n"
+                f"• Reference Evapotranspiration (ET0): {et0_str} | 3-Hour Rain Risk: {p3_str}\n\n"
+                f"You can ask me:\n"
+                f"• 'Should I irrigate my maize today?'\n"
+                f"• 'Is it safe to spray pesticides this afternoon?'\n"
+                f"• 'What is the rainfall probability for the next 24 hours?'\n"
+                f"• 'What is the current heat stress level?'\n\n"
+                f"{disclaimer_en}"
+            )
 
         # 0b. Science, Physics & Methodology Inquiries
         if any(
             tok in q
             for tok in (
-                "how do you calculate",
-                "what is fao",
-                "what is et0",
-                "penman",
-                "evapotranspiration",
-                "equation",
-                "formula",
+                "how do you calculate", "what is fao", "what is et0",
+                "penman", "evapotranspiration", "equation", "formula",
             )
         ):
             return (
                 f"FAO-56 Penman-Monteith Agronomic Physics Model:\n"
-                f"Conduit Sentinel calculates reference evapotranspiration (ET0) using the standardized FAO-56 Penman-Monteith combination equation:\n\n"
-                f"  ET0 = [0.408 * Delta * (Rn - G) + gamma * (900 / (T + 273)) * u2 * (es - ea)] / [Delta + gamma * (1 + 0.34 * u2)]\n\n"
-                f"Telemetry inputs from JKUAT Conduit station:\n"
-                f"• Net radiation (Rn - G) derived from Si1145 solar irradiance\n"
-                f"• Psychrometric constant (gamma) computed from barometric pressure\n"
-                f"• Vapor pressure deficit (es - ea) calculated from SHT31 temperature ({t_str}) and humidity ({rh_str})\n"
-                f"• Wind speed at 2m height (u2) = {wind_str}\n\n"
-                f"Today's calculated ET0 flux is {et0_str}. Daily crop water demand is then determined by multiplying ET0 by the phenological crop coefficient: ETc = Kc * ET0."
+                f"Conduit Sentinel computes reference evapotranspiration (ET0) from station readings:\n"
+                f"• Temperature ({t_str}) and relative humidity ({rh_str}) for vapor pressure deficit\n"
+                f"• Wind speed at 2m height ({wind_str}) for aerodynamic transfer\n"
+                f"• Solar irradiance and barometric pressure for net radiation and psychrometric terms\n\n"
+                f"Today's calculated ET0 flux is {et0_str}. Crop demand is scaled by crop coefficient: ETc = Kc * ET0.\n"
+                f"{disclaimer_en}"
             )
 
         # 0c. Hardware & Station Sensor Array Inquiries
         if any(
             tok in q
-            for tok in ("what sensors", "hardware", "dual tipping", "rain gauge", "sht31", "si1145", "station rig")
+            for tok in ("what sensors", "hardware", "dual tipping", "rain gauge", "sht31", "si1145", "station rig", "vitambuzi")
         ):
+            if is_sw:
+                return (
+                    f"Vitambuzi na Udhibiti wa Ubora (QC) — Kituo cha JKUAT Conduit:\n"
+                    f"• SHT31 joto ({t_str}) na unyevu ({rh_str})\n"
+                    f"• Vipimamvua viwili (tofauti > 2.0 mm hutoa bendera ya CROSS_FAIL)\n"
+                    f"• Si1145 mwanga wa jua (Visible, IR, UV)\n"
+                    f"• Kipimaupepo ({wind_str}) na shinikizo la hewa\n"
+                    f"• Makadirio ya joto la WBGT ({wbgt_str})\n\n"
+                    f"Rekodi zote huwekwa bendera za ubora (QC) badala ya kufutwa kimyakimya.\n"
+                    f"{disclaimer_sw}"
+                )
             return (
-                f"JKUAT Conduit Weather Station Hardware Architecture:\n"
-                f"Our solar-powered microclimate rig at JKUAT is equipped with industrial precision sensors:\n\n"
-                f"• SHT31 Microclimate Sensor: Air temperature ({t_str}) and relative humidity ({rh_str})\n"
-                f"• Dual Tipping-Bucket Rain Gauges: Redundant mechanical gauges with cross-validation logic (flags sensor clogging or debris if readings differ by > 2.0 mm)\n"
-                f"• Si1145 Optical Array: Multi-spectral shortwave solar irradiance (Visible, Infrared, and UV index)\n"
-                f"• Anemometer & Wind Vane: Surface wind speed ({wind_str}) and gust dynamics\n"
-                f"• BMX/MCP Pressure Sensor: Ambient barometric atmospheric pressure\n"
-                f"• WBGT Thermal Globe: Wet Bulb Globe Temperature for farm worker heat stress assessment\n\n"
-                f"All observations pass automated Quality Control (QC) before ingestion into our serving store."
+                f"JKUAT Conduit Weather Station Sensors & QC:\n"
+                f"• SHT31 temperature ({t_str}) & humidity ({rh_str})\n"
+                f"• Dual tipping-bucket rain gauges (cross-checked; > 2.0 mm mismatch raises CROSS_FAIL)\n"
+                f"• Si1145 optical sensor (visible, IR, UV)\n"
+                f"• Anemometer wind speed ({wind_str}) & gust\n"
+                f"• Barometric pressure & WBGT thermal estimate ({wbgt_str})\n\n"
+                f"Records are flagged rather than silently dropped before reaching models.\n"
+                f"{disclaimer_en}"
             )
 
         # 1. Irrigation & Water Requirement Intent
         irr_tokens = (
-            "irrigat",
-            "water",
-            "kumwagilia",
-            "maji",
-            "deficit",
-            "soil",
-            "udongo",
-            "moisture",
-            "shamba",
-            "et0",
+            "irrigat", "water", "kumwagilia", "umwagiliaji", "maji",
+            "deficit", "soil", "udongo", "moisture", "shamba", "et0", "mazao",
         )
         if any(tok in q for tok in irr_tokens):
             if is_sw:
                 if irr_required:
-                    ushauri = f"Inapendekezwa kumwagilia maji {abs(soil_water or 0):.1f} mm mapema asubuhi kabla ya saa 2:00 asubuhi (08:00 EAT)."
+                    ushauri = f"Inashauriwa kumwagilia takriban {abs(soil_water or 0):.1f} mm mapema asubuhi kabla ya saa 2:00 asubuhi (08:00 EAT)."
                 else:
-                    ushauri = "Hakuna haja ya kumwagilia mimea leo kwani unyevu wa udongo ungali thabiti na unatosha kukidhi mahitaji ya zao."
+                    ushauri = "Hakuna haja ya kumwagilia leo kulingana na mizani ya maji iliyopo ardhini."
                 return (
-                    f"Ushauri wa Umwagiliaji na Maji Shambani (Kituo cha JKUAT):\n"
-                    f"• Kiwango cha mvukizo wa maji (ET0): {et0_str}\n"
-                    f"• Unyevu uliopo ardhini: {soil_str}\n"
-                    f"• Hatari ya mvua (saa 24 zijazo): {p24_str}\n\n"
-                    f"Uamuzi wa Kilimo: {ushauri}\n\n"
-                    f"Maelezo ya Kitaalamu: Joto la hewa ni {t_str} na unyevu wa hewa ni {rh_str}. "
-                    f"Kumwagilia mapema asubuhi hupunguza upotevu wa maji kupitia mvuke na kusaidia mizizi kunyonya virutubisho bila msongo wa maji."
+                    f"Ushauri wa Umwagiliaji (Kituo cha JKUAT):\n"
+                    f"• Mvukizo wa maji (ET0): {et0_str}\n"
+                    f"• Mizani ya maji ardhini: {soil_str}\n"
+                    f"• Hatari ya mvua (saa 24): {p24_str}\n\n"
+                    f"Ushauri: {ushauri}\n"
+                    f"Hali ya hewa: Joto {t_str}, Unyevu {rh_str}.\n"
+                    f"{disclaimer_sw}"
                 )
+            if irr_required:
+                rec = f"Action Suggested: {irr_action or f'Apply {abs(soil_water or 0):.1f} mm before 08:00 EAT.'}"
+                rationale = f"Soil water balance ({soil_str}) is below the irrigation deficit threshold; 24-hour rain risk is {p24_str}."
             else:
-                if irr_required:
-                    rec = f"Action Required: {irr_action or f'Apply {abs(soil_water or 0):.1f} mm of irrigation before 08:00 Africa/Nairobi time.'}"
-                    rationale = f"Soil moisture depletion ({soil_str}) has crossed the allowable deficit threshold. With 24-hour rainfall probability at {p24_str}, supplemental watering is essential to prevent crop water stress."
-                else:
-                    rec = "Action Recommendation: No irrigation required today."
-                    rationale = f"Active soil water balance ({soil_str}) remains within the adequate moisture retention capacity. Today's evapotranspiration demand ({et0_str}) is adequately sustained by current soil moisture."
-                return (
-                    f"Agro-Hydrological Advisory (JKUAT Weather Station):\n"
-                    f"• Reference Evapotranspiration (ET0): {et0_str}\n"
-                    f"• Root-Zone Soil Water Balance: {soil_str}\n"
-                    f"• Calibrated Rainfall Risk (24h): {p24_str}\n\n"
-                    f"Agronomic Prescription:\n{rec}\n\n"
-                    f"Technical Rationale: {rationale} Local microclimate conditions: Temperature {t_str}, Relative Humidity {rh_str}."
-                )
+                rec = "Action Suggested: No irrigation required today."
+                rationale = f"Soil water balance ({soil_str}) remains above the irrigation deficit threshold for current ET0 ({et0_str})."
+            return (
+                f"Agro-Hydrological Advisory (JKUAT Station):\n"
+                f"• Reference Evapotranspiration (ET0): {et0_str}\n"
+                f"• Soil Water Balance: {soil_str}\n"
+                f"• Rain Risk (24h): {p24_str}\n\n"
+                f"{rec}\n"
+                f"Rationale: {rationale} Temperature {t_str}, Humidity {rh_str}.\n"
+                f"{disclaimer_en}"
+            )
 
-        # 2. Chemical Spraying & Pesticide Application Intent
-        spray_tokens = ("spray", "pesticide", "fungicide", "dawa", "pulizia", "chemical", "drift", "herbicid")
+        # 2. Chemical Spraying & Pesticide Application Intent (conservative safety wording)
+        spray_tokens = ("spray", "pesticide", "fungicide", "dawa", "pulizia", "kunyunyizia", "chemical", "drift", "herbicid")
         if any(tok in q for tok in spray_tokens):
-            w_val = float(wind or 0.0)
-            p3_val = float(p3 or 0.0)
-            favorable = w_val <= 4.0 and p3_val <= 0.25
+            w_val = wind if isinstance(wind, (int, float)) else None
+            p3_val = p3 if isinstance(p3, (int, float)) else None
+            data_ok = w_val is not None and p3_val is not None
+            favorable = data_ok and w_val <= 4.0 and p3_val <= 0.25
             if is_sw:
-                status_sw = "INASHAURIWA (Hali Ni Salama)" if favorable else "TAHADHARI (Sitisha au Subiri)"
-                maelezo = (
-                    f"Kasi ya upepo ni {wind_str} (kiwango cha juu salama: 4.0 m/s) na hatari ya mvua ya saa 3 ni {p3_str}. "
-                    f"Hali inafaa kwa kunyunyizia dawa bila hofu ya dawa kupeperushwa na upepo au kusombwa na mvua."
-                    if favorable
-                    else f"Kasi ya upepo ni {wind_str} au hatari ya mvua ni {p3_str}. "
-                    f"Kuna hatari ya dawa kupeperushwa na upepo kuelekea mashamba jirani au kusombwa na mvua kabla haijafanya kazi."
-                )
+                if not data_ok:
+                    status_sw = "TAHADHARI — Data haijakamilika; usipulizie hadi uhakiki upepo na mvua."
+                    maelezo = f"Upepo: {wind_str}, hatari ya mvua (saa 3): {p3_str}."
+                elif favorable:
+                    status_sw = "TAHADHARI NDOGO — Hali ya hewa inaonekana ndani ya mipaka ya majaribio (si hakikisho)."
+                    maelezo = (
+                        f"Kasi ya upepo ni {wind_str} (chini ya kikomo cha mwongozo) na hatari ya mvua ya saa 3 ni {p3_str}. "
+                        f"Pima tena upepo shambani kabla ya kuanza."
+                    )
+                else:
+                    status_sw = "SITISHA — Hali ya hewa haifai kwa kupulizia dawa kwa sasa."
+                    maelezo = (
+                        f"Kasi ya upepo ({wind_str}) au hatari ya mvua ({p3_str}) imezidi mipaka salama ya mwongozo; "
+                        f"kuna hatari ya dawa kupeperuka au kuoshwa."
+                    )
                 return (
-                    f"Mwongozo wa Kunyunyizia Dawa Shambani (JKUAT):\n"
-                    f"• Hali ya Unyunyiziaji: {status_sw}\n"
-                    f"• Kasi ya Upepo: {wind_str} (Kiwango Salama < 4.0 m/s)\n"
-                    f"• Hatari ya Mvua (saa 3): {p3_str} (Upeo Salama < 25%)\n"
-                    f"• Joto la Hewa: {t_str} | Unyevu: {rh_str}\n\n"
-                    f"Ushauri wa Kazi: {maelezo}\n"
-                    f"Usalama: Wafanyakazi lazima wavae vifaa kamili vya kujikinga (PPE — glavu, kinyago cha kupumulia, na miwani)."
+                    f"Mwongozo wa Tahadhari wa Kupulizia Dawa (JKUAT):\n"
+                    f"• Hali: {status_sw}\n"
+                    f"• Kasi ya Upepo: {wind_str} | Hatari ya Mvua (saa 3): {p3_str}\n"
+                    f"• Joto: {t_str} | Unyevu: {rh_str}\n\n"
+                    f"{maelezo}\n"
+                    f"Usalama: Fuata maelekezo ya lebo ya mtengenezaji na vaa vifaa kamili vya kujikinga (PPE — glavu, barakoa na miwani). "
+                    f"Usipulizie karibu na vyanzo vya maji.\n"
+                    f"{disclaimer_sw}"
+                )
+            if not data_ok:
+                status_en = "HOLD — Insufficient sensor data; delay spraying until wind and rain are verified locally."
+                guidance = f"Wind speed: {wind_str}, 3-hour rain risk: {p3_str}."
+            elif favorable:
+                status_en = "CAUTION — Weather readings appear within conservative guidelines (verify on-site before spraying)."
+                guidance = (
+                    f"Wind speed ({wind_str}) and 3-hour rain risk ({p3_str}) are currently below guideline limits. "
+                    f"Re-check local gusts and avoid spraying near waterways or sensitive crops."
                 )
             else:
-                status_en = "OPTIMAL (Safe to Spray)" if favorable else "UNFAVORABLE (Delay Application)"
+                status_en = "DELAY APPLICATION — Current conditions exceed conservative spray-safety guidelines."
                 guidance = (
-                    f"Live wind speed ({wind_str}) is within the permissible threshold (< 4.0 m/s) and short-term rain risk ({p3_str}) is minimal. "
-                    f"Droplet drift and rain-wash risks are both low."
-                    if favorable
-                    else f"Current wind velocity ({wind_str}) or precipitation risk ({p3_str}) exceeds recommended application thresholds. "
-                    f"Spraying now risks drift damage to non-target vegetation or chemical washoff from foliage."
+                    f"Wind speed ({wind_str}) or 3-hour rain risk ({p3_str}) is elevated, increasing drift and wash-off risk. "
+                    f"Wait for calmer, drier conditions."
                 )
-                return (
-                    f"Field Spraying & Crop Protection Advisory:\n"
-                    f"• Spraying Window Status: {status_en}\n"
-                    f"• Wind Velocity: {wind_str} (Safe drift ceiling: 4.0 m/s)\n"
-                    f"• 3-Hour Rain Risk: {p3_str} (Safe wash-off ceiling: 25%)\n"
-                    f"• Ambient Microclimate: Temperature {t_str}, Humidity {rh_str}\n\n"
-                    f"Agronomic Guidance: {guidance}\n"
-                    f"Worker Safety: Operators must wear certified PPE (chemical gloves, respirator, protective coveralls)."
-                )
+            return (
+                f"Conservative Pesticide Spray-Window Advisory (JKUAT):\n"
+                f"• Status: {status_en}\n"
+                f"• Wind Speed: {wind_str} | 3-Hour Rain Risk: {p3_str}\n"
+                f"• Microclimate: Temperature {t_str}, Humidity {rh_str}\n\n"
+                f"{guidance}\n"
+                f"Safety: Always follow the registered product label, observe pre-harvest intervals, and wear certified PPE.\n"
+                f"{disclaimer_en}"
+            )
 
         # 3. Rain & Precipitation Forecast Intent
         rain_tokens = ("rain", "mvua", "storm", "precip", "cloud", "shower", "dhoruba")
         if any(tok in q for tok in rain_tokens):
+            high_rain = isinstance(p3, (int, float)) and p3 >= 0.3
             if is_sw:
                 return (
-                    f"Tathmini ya Mvua na Hali ya Hewa (Kituo cha JKUAT):\n"
-                    f"• Hatari ya Mvua kwa masaa 3 yajayo: {p3_str}\n"
-                    f"• Hatari ya Mvua kwa masaa 24 yajayo: {p24_str}\n"
-                    f"• Unyevu wa Hewa: {rh_str} | Joto: {t_str}\n"
-                    f"• Kasi ya Upepo: {wind_str}\n\n"
-                    f"Ushauri kwa Mkulima: "
-                    f"{'Mvua haitarajiwi hivi karibuni; unaweza kuendelea na kazi za shamba kama vile kupalilia au uvunaji.' if (p3 or 0) < 0.3 else 'Kuna dalili za mvua; hakikisha nafaka zilizovunwa zimehifadhiwa mahali pakavu na mifereji ya shamba imezibuliwa.'}"
+                    f"Tathmini ya Hatari ya Mvua (Kituo cha JKUAT):\n"
+                    f"• Hatari ya Mvua (saa 3): {p3_str}\n"
+                    f"• Hatari ya Mvua (saa 24): {p24_str}\n"
+                    f"• Unyevu: {rh_str} | Joto: {t_str} | Upepo: {wind_str}\n\n"
+                    f"Ushauri: "
+                    f"{'Dalili za mvua ziko juu; hifadhi mazao yaliyovunwa mahali pakavu na kagua mifereji.' if high_rain else 'Hatari ya mvua iko chini kwa sasa; fuatilia mabadiliko kabla ya kukausha mazao.'}\n"
+                    f"{disclaimer_sw}"
                 )
-            else:
-                return (
-                    f"Precipitation & Convective Risk Assessment (JKUAT Station):\n"
-                    f"• 3-Hour Nowcast Rain Probability: {p3_str}\n"
-                    f"• 24-Hour Synoptic Rain Probability: {p24_str}\n"
-                    f"• Atmospheric Moisture (RH): {rh_str} | Temperature: {t_str}\n"
-                    f"• Wind Speed: {wind_str}\n\n"
-                    f"Field Operations Outlook: "
-                    f"{'Rain probability remains low; optimal conditions for planting, mechanical weeding, harvesting, and drying crops.' if (p3 or 0) < 0.3 else 'Elevated rainfall risk detected; secure harvested produce, inspect field drainage, and suspend fertilizer top-dressing to prevent leaching.'}"
-                )
+            return (
+                f"Rainfall Risk Assessment (JKUAT Station):\n"
+                f"• 3-Hour Rain Risk: {p3_str}\n"
+                f"• 24-Hour Rain Risk: {p24_str}\n"
+                f"• Humidity: {rh_str} | Temperature: {t_str} | Wind: {wind_str}\n\n"
+                f"Outlook: "
+                f"{'Elevated rainfall risk — secure harvested crops, check drainage, and delay spraying or top-dressing.' if high_rain else 'Short-term rain risk is currently low; continue routine monitoring before drying or spraying.'}\n"
+                f"{disclaimer_en}"
+            )
 
         # 4. Heat Stress & Worker Safety Intent
-        heat_tokens = ("heat", "hot", "wbgt", "worker", "labor", "labour", "safety", "joto", "mfanyakazi")
+        heat_tokens = ("heat", "hot", "wbgt", "worker", "labor", "labour", "safety", "joto", "mfanyakazi", "wafanyakazi")
         if any(tok in q for tok in heat_tokens):
-            wb_val = float(wbgt or 22.0)
+            wb_val = wbgt if isinstance(wbgt, (int, float)) else None
             if is_sw:
-                h_level = "Wastani" if wb_val < 26.0 else "Juu" if wb_val < 30.0 else "Hatari Kubwa"
+                h_level = (
+                    "Haijulikani" if wb_val is None
+                    else "Chini" if wb_val < 24.0
+                    else "Wastani" if wb_val < 28.0
+                    else "Juu / Tahadhari"
+                )
                 return (
-                    f"Ushauri wa Joto na Usalama wa Wafanyakazi Shambani (JKUAT):\n"
+                    f"Ushauri wa Joto na Usalama wa Wafanyakazi (JKUAT):\n"
                     f"• Kiashiria cha Joto (WBGT): {wbgt_str} (Kiwango: {h_level})\n"
                     f"• Joto la Hewa: {t_str} | Unyevu: {rh_str}\n\n"
-                    f"Mwongozo wa Usalama Shambani: "
-                    f"Wafanyakazi wanashauriwa kunywa maji mara kwa mara (lita 0.5 kwa kila saa ya kazi) na kupumzika kivulini ili kujikinga na msongo wa joto."
+                    f"Mwongozo: Pumzikeni kivulini mara kwa mara, kunyweni maji safi, na punguzeni kazi nzito mchana wa jua kali.\n"
+                    f"{disclaimer_sw}"
                 )
-            else:
-                h_level = "Low" if wb_val < 24.0 else "Moderate" if wb_val < 28.0 else "High / Caution"
-                return (
-                    f"Agricultural Thermal Stress & Occupational Health Advisory:\n"
-                    f"• Wet Bulb Globe Temperature (WBGT): {wbgt_str} (Risk Level: {h_level})\n"
-                    f"• Ambient Dry-Bulb Temperature: {t_str} | Relative Humidity: {rh_str}\n\n"
-                    f"Workplace Protocols: "
-                    f"Implement 50-minute work / 10-minute shade rest cycles. Maintain continuous hydration supplies and avoid strenuous manual labor during peak solar exposure hours (12:00–15:00 EAT)."
-                )
+            h_level = (
+                "Unavailable" if wb_val is None
+                else "Low" if wb_val < 24.0
+                else "Moderate" if wb_val < 28.0
+                else "High / Caution"
+            )
+            return (
+                f"Heat Stress & Worker Safety Advisory (JKUAT):\n"
+                f"• Estimated WBGT: {wbgt_str} (Risk Level: {h_level})\n"
+                f"• Temperature: {t_str} | Humidity: {rh_str}\n\n"
+                f"Guidance: Provide regular shade breaks, clean drinking water, and avoid heavy outdoor exertion during peak heat.\n"
+                f"{disclaimer_en}"
+            )
 
         # 5. General Telemetry Briefing (Default Intent)
         if is_sw:
@@ -581,20 +850,32 @@ class LLMExplainer:
                 f"• Joto la Hewa: {t_str} | Unyevu: {rh_str}\n"
                 f"• Kasi ya Upepo: {wind_str}\n"
                 f"• Hatari ya Mvua: {p3_str} (saa 3) | {p24_str} (saa 24)\n"
-                f"• Mvukizo wa Maji (ET0): {et0_str} | Unyevu wa Udongo: {soil_str}\n"
+                f"• Mvukizo wa Maji (ET0): {et0_str} | Mizani ya Maji: {soil_str}\n"
                 f"• Hali ya Umwagiliaji: {irr_action}\n\n"
-                f"Ushauri wa Jumla: Hali ya hewa shambani inafuatiliwa moja kwa moja kutoka kwenye vitambuzi vya Conduit. "
-                f"Unaweza kuuliza maswali mahususi kuhusu umwagiliaji, kunyunyizia dawa, au usalama wa kazi shambani."
+                f"{disclaimer_sw}"
             )
+        return (
+            f"Station Telemetry Briefing (JKUAT):\n"
+            f"• Ambient Temperature: {t_str} | Relative Humidity: {rh_str}\n"
+            f"• Wind Speed: {wind_str}\n"
+            f"• Rain Risk: {p3_str} (next 3h) | {p24_str} (next 24h)\n"
+            f"• Reference Evapotranspiration (ET0): {et0_str}\n"
+            f"• Soil Water Balance: {soil_str}\n"
+            f"• Irrigation Status: {irr_action}\n\n"
+            f"{disclaimer_en}"
+        )
+
+
+def _compact_payloads(payloads: dict[str, Any]) -> dict[str, Any]:
+    compact: dict[str, Any] = {}
+    for k, v in payloads.items():
+        if k == "get_forecast" and isinstance(v, dict):
+            hourly = v.get("forecast", [])
+            compact["forecast_next_6h"] = hourly[:6] if isinstance(hourly, list) else []
+            compact["using_cached_forecast"] = v.get("using_cached_forecast", False)
+        elif k == "get_observations_latest" and isinstance(v, dict):
+            compact["current_sensors"] = v.get("sensors", {})
+            compact["station_time"] = v.get("timestamp_utc", "")
         else:
-            return (
-                f"Real-Time Agro-Meteorological Briefing (JKUAT Weather Station):\n"
-                f"• Ambient Temperature: {t_str} | Relative Humidity: {rh_str}\n"
-                f"• Surface Wind Speed: {wind_str}\n"
-                f"• Rain Probability: {p3_str} (next 3h) | {p24_str} (next 24h)\n"
-                f"• Reference Evapotranspiration (ET0): {et0_str}\n"
-                f"• Soil Water Balance: {soil_str}\n"
-                f"• Prescribed Irrigation: {irr_action}\n\n"
-                f"Operational Summary: Telemetry is continuously acquired from the Conduit station and validated via automated QC. "
-                f"Ask specific questions about irrigation requirements, spraying windows, or field safety for detailed guidance."
-            )
+            compact[k] = v
+    return compact

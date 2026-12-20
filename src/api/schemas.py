@@ -63,6 +63,11 @@ class AssistantResponse(BaseModel):
     response_type: str
     language_fallback: bool = False
     timeout_fallback: bool = False
+    grounding_fallback: bool = False
+    grounded: bool = True
+    refused: bool = False
+    ungrounded_numbers: list[str] = Field(default_factory=list)
+    evidence: list[dict[str, Any]] = Field(default_factory=list)
     tool_calls: list[dict[str, Any]] = Field(default_factory=list)
 
 

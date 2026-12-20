@@ -1,0 +1,32 @@
+{
+  "data_source": "historical_surrogate",
+  "not_conduit_station_data": true,
+  "provider": "Open-Meteo Historical Weather API (ERA5 reanalysis archive)",
+  "endpoint": "https://archive-api.open-meteo.com/v1/archive",
+  "query_parameters": {
+    "latitude": "-1.096",
+    "longitude": "37.014",
+    "start_date": "2024-12-01",
+    "end_date": "2026-11-30",
+    "hourly": "temperature_2m,relative_humidity_2m,precipitation,surface_pressure,shortwave_radiation,wind_speed_10m,wind_gusts_10m",
+    "wind_speed_unit": "ms",
+    "timezone": "UTC"
+  },
+  "downloaded_at_utc": "2026-12-20T06:38:26.910527+00:00",
+  "row_count": 17520,
+  "first_timestamp_utc": "2024-12-01T00:00:00Z",
+  "last_timestamp_utc": "2026-11-30T23:00:00Z",
+  "returned_latitude": -1.089631,
+  "returned_longitude": 37.02128,
+  "elevation_m": 1527.0,
+  "units": {
+    "time": "iso8601",
+    "temperature_2m": "\u00b0C",
+    "relative_humidity_2m": "%",
+    "precipitation": "mm",
+    "surface_pressure": "hPa",
+    "shortwave_radiation": "W/m\u00b2",
+    "wind_speed_10m": "m/s",
+    "wind_gusts_10m": "m/s"
+  }
+}

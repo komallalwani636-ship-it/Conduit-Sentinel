@@ -223,6 +223,11 @@ def assistant(body: AssistantRequest):
         "response_type": result.response_type,
         "language_fallback": result.language_fallback,
         "timeout_fallback": result.timeout_fallback,
+        "grounding_fallback": result.grounding_fallback,
+        "grounded": result.grounded,
+        "refused": result.refused,
+        "ungrounded_numbers": result.ungrounded_numbers,
+        "evidence": result.evidence,
         "tool_calls": [
             {"endpoint": c["endpoint"], "called_at_utc": datetime.now(tz=timezone.utc).isoformat()}
             for c in result.tool_calls

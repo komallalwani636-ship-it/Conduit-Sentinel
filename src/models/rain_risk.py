@@ -37,7 +37,7 @@ class RainRiskModel:
             features = features.to_dict()
         return np.array([_num(features.get(name)) for name in self.feature_names], dtype=float)
 
-    def train(self, features_df: pd.DataFrame, log_mlflow: bool = False) -> dict[str, Any]:
+    def train(self, features_df: pd.DataFrame, log_mlflow: bool = False, write_model_card: bool = False) -> dict[str, Any]:
         df = features_df.copy()
         df = df.sort_values("timestamp_utc") if "timestamp_utc" in df.columns else df
         if "rain_3h" in df.columns:
@@ -96,7 +96,8 @@ class RainRiskModel:
                     mlflow.log_params({"n_estimators": 40, "max_depth": 3})
             except Exception as exc:  # noqa: BLE001
                 logger.warning("MLflow logging skipped: %s", exc)
-        self._write_model_card(metrics)
+        if write_model_card:
+            self._write_model_card(metrics)
         return metrics
 
     def predict(self, feature_vector: dict | pd.Series) -> RainRiskPrediction:

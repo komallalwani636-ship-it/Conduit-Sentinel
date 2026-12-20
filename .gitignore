@@ -29,6 +29,7 @@ env/
 # Data layer (keep directory structure via .gitkeep, ignore Parquet files)
 # ─────────────────────────────────────────────────────────────────────────────
 data/bronze/*.parquet
+data/bronze/*.csv
 data/silver/*.parquet
 data/gold/*.parquet
 

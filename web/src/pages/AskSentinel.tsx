@@ -10,11 +10,23 @@ const SUGGESTIONS = [
   "Give me a summary of today's conditions.",
 ];
 
+interface EvidenceItem {
+  endpoint: string;
+  timestamp_utc?: string;
+  data_source?: string;
+  values?: Record<string, any>;
+}
+
 interface Message {
   role: "user" | "assistant";
   text: string;
-  response_type?: "llm" | "agent" | "templated";
+  response_type?: "llm" | "agent" | "templated" | "refusal";
   templated?: boolean;
+  grounded?: boolean;
+  grounding_fallback?: boolean;
+  language_fallback?: boolean;
+  ungrounded_numbers?: string[];
+  evidence?: EvidenceItem[];
   loading?: boolean;
 }
 
@@ -98,6 +110,11 @@ export function AskSentinel() {
           text: body.answer,
           response_type: body.response_type,
           templated: body.response_type === "templated",
+          grounded: body.grounded,
+          grounding_fallback: body.grounding_fallback,
+          language_fallback: body.language_fallback,
+          ungrounded_numbers: body.ungrounded_numbers || [],
+          evidence: body.evidence || [],
         },
       ]);
     } catch (err: any) {
@@ -354,22 +371,87 @@ export function AskSentinel() {
                   System Template Output
                 </p>
               )}
+              {msg.response_type === "refusal" && (
+                <p
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.06em",
+                    color: "#6e6e73",
+                    background: "rgba(0, 0, 0, 0.06)",
+                    border: "1px solid rgba(0, 0, 0, 0.14)",
+                    padding: "2px 8px",
+                    borderRadius: 4,
+                    display: "inline-block",
+                    marginBottom: 8,
+                  }}
+                >
+                  Out of Scope · Refused
+                </p>
+              )}
+              {msg.grounding_fallback && (
+                <p
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.06em",
+                    color: "#b25e02",
+                    background: "rgba(255, 159, 10, 0.12)",
+                    border: "1px solid rgba(255, 159, 10, 0.25)",
+                    padding: "2px 8px",
+                    borderRadius: 4,
+                    display: "inline-block",
+                    marginBottom: 8,
+                    marginLeft: 6,
+                  }}
+                >
+                  Grounding Guard Triggered ({msg.ungrounded_numbers?.join(", ")})
+                </p>
+              )}
               {msg.loading ? (
                 <Dots />
               ) : (
-                <pre
-                  style={{
-                    fontFamily: "inherit",
-                    fontSize: 14,
-                    lineHeight: 1.55,
-                    color: msg.role === "user" ? "#ffffff" : "#1d1d1f",
-                    fontWeight: 400,
-                    whiteSpace: "pre-wrap",
-                    margin: 0,
-                  }}
-                >
-                  {msg.text}
-                </pre>
+                <>
+                  <pre
+                    style={{
+                      fontFamily: "inherit",
+                      fontSize: 14,
+                      lineHeight: 1.55,
+                      color: msg.role === "user" ? "#ffffff" : "#1d1d1f",
+                      fontWeight: 400,
+                      whiteSpace: "pre-wrap",
+                      margin: 0,
+                    }}
+                  >
+                    {msg.text}
+                  </pre>
+                  {msg.role === "assistant" && msg.evidence && msg.evidence.length > 0 && (
+                    <details
+                      style={{
+                        marginTop: 10,
+                        paddingTop: 8,
+                        borderTop: "1px solid rgba(0, 0, 0, 0.08)",
+                        fontSize: 11,
+                        color: "#515154",
+                      }}
+                    >
+                      <summary style={{ cursor: "pointer", fontWeight: 600, color: "#005bb5" }}>
+                        Why this advice (tool evidence)
+                      </summary>
+                      <ul style={{ margin: "6px 0 0 0", paddingLeft: 16, lineHeight: 1.5 }}>
+                        {msg.evidence.map((ev, idx) => (
+                          <li key={idx}>
+                            <strong>{ev.endpoint}</strong>
+                            {ev.data_source ? ` [${ev.data_source}]` : ""}
+                            {ev.values ? `: ${JSON.stringify(ev.values)}` : ""}
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  )}
+                </>
               )}
             </div>
           </div>

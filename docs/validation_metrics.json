@@ -1,0 +1,204 @@
+{
+  "data_source": "historical_surrogate",
+  "not_conduit_station_data": true,
+  "provider": "Open-Meteo Historical Weather API (ERA5 reanalysis archive)",
+  "model_backend": "scikit-learn HistGradientBoostingClassifier 1.8.0 (used as local drop-in because `lightgbm` is not installed in this Python environment)",
+  "date_range": [
+    "2024-12-01T00:00:00Z",
+    "2026-11-30T23:00:00Z"
+  ],
+  "raw_rows": 17520,
+  "eval_rows_after_lookback": 17472,
+  "horizon_3h": {
+    "target": "y_3h",
+    "oof_rows": 14560,
+    "pos_count": 1093,
+    "pos_rate": 0.0751,
+    "lgb_pr_auc": 0.4146,
+    "persist_pr_auc": 0.3147,
+    "lgb_brier": 0.0544,
+    "persist_brier": 0.0638,
+    "lead_time_p50_lgb": {
+      "events": 172,
+      "hits": 8,
+      "misses": 164,
+      "mean_lead_time_h": 2.25
+    },
+    "lead_time_p50_persist": {
+      "events": 172,
+      "hits": 9,
+      "misses": 163,
+      "mean_lead_time_h": 2.56
+    },
+    "lead_time_p70_lgb": {
+      "events": 172,
+      "hits": 1,
+      "misses": 171,
+      "mean_lead_time_h": 3.0
+    },
+    "lead_time_p70_persist": {
+      "events": 172,
+      "hits": 5,
+      "misses": 167,
+      "mean_lead_time_h": 2.6
+    },
+    "folds": [
+      {
+        "fold": 1,
+        "train_rows": 2912,
+        "test_rows": 2912,
+        "test_start": "2025-04-02 08:00:00+00:00",
+        "test_end": "2025-08-01 15:00:00+00:00",
+        "pos_rate": 0.079,
+        "lgb_pr_auc": 0.3451,
+        "persist_pr_auc": 0.2545,
+        "lgb_brier": 0.0608,
+        "persist_brier": 0.0738
+      },
+      {
+        "fold": 2,
+        "train_rows": 5824,
+        "test_rows": 2912,
+        "test_start": "2025-08-01 16:00:00+00:00",
+        "test_end": "2025-11-30 23:00:00+00:00",
+        "pos_rate": 0.0515,
+        "lgb_pr_auc": 0.3145,
+        "persist_pr_auc": 0.2187,
+        "lgb_brier": 0.0411,
+        "persist_brier": 0.0496
+      },
+      {
+        "fold": 3,
+        "train_rows": 8736,
+        "test_rows": 2912,
+        "test_start": "2025-12-01 00:00:00+00:00",
+        "test_end": "2026-04-01 07:00:00+00:00",
+        "pos_rate": 0.1078,
+        "lgb_pr_auc": 0.5574,
+        "persist_pr_auc": 0.3934,
+        "lgb_brier": 0.0697,
+        "persist_brier": 0.0858
+      },
+      {
+        "fold": 4,
+        "train_rows": 11648,
+        "test_rows": 2912,
+        "test_start": "2026-04-01 08:00:00+00:00",
+        "test_end": "2026-07-31 15:00:00+00:00",
+        "pos_rate": 0.0721,
+        "lgb_pr_auc": 0.4434,
+        "persist_pr_auc": 0.4171,
+        "lgb_brier": 0.0507,
+        "persist_brier": 0.0535
+      },
+      {
+        "fold": 5,
+        "train_rows": 14560,
+        "test_rows": 2912,
+        "test_start": "2026-07-31 16:00:00+00:00",
+        "test_end": "2026-11-29 23:00:00+00:00",
+        "pos_rate": 0.0649,
+        "lgb_pr_auc": 0.3746,
+        "persist_pr_auc": 0.2666,
+        "lgb_brier": 0.0496,
+        "persist_brier": 0.0563
+      }
+    ]
+  },
+  "horizon_24h": {
+    "target": "y_24h",
+    "oof_rows": 14560,
+    "pos_count": 1031,
+    "pos_rate": 0.0708,
+    "lgb_pr_auc": 0.2702,
+    "persist_pr_auc": 0.3494,
+    "lgb_brier": 0.0585,
+    "persist_brier": 0.0697,
+    "lead_time_p50_lgb": {
+      "events": 172,
+      "hits": 12,
+      "misses": 160,
+      "mean_lead_time_h": 2.42
+    },
+    "lead_time_p50_persist": {
+      "events": 172,
+      "hits": 40,
+      "misses": 132,
+      "mean_lead_time_h": 2.95
+    },
+    "lead_time_p70_lgb": {
+      "events": 172,
+      "hits": 3,
+      "misses": 169,
+      "mean_lead_time_h": 2.0
+    },
+    "lead_time_p70_persist": {
+      "events": 172,
+      "hits": 25,
+      "misses": 147,
+      "mean_lead_time_h": 2.92
+    },
+    "folds": [
+      {
+        "fold": 1,
+        "train_rows": 2912,
+        "test_rows": 2912,
+        "test_start": "2025-04-02 08:00:00+00:00",
+        "test_end": "2025-08-01 15:00:00+00:00",
+        "pos_rate": 0.0773,
+        "lgb_pr_auc": 0.2234,
+        "persist_pr_auc": 0.2297,
+        "lgb_brier": 0.0675,
+        "persist_brier": 0.0866
+      },
+      {
+        "fold": 2,
+        "train_rows": 5824,
+        "test_rows": 2912,
+        "test_start": "2025-08-01 16:00:00+00:00",
+        "test_end": "2025-11-30 23:00:00+00:00",
+        "pos_rate": 0.0549,
+        "lgb_pr_auc": 0.1144,
+        "persist_pr_auc": 0.2323,
+        "lgb_brier": 0.0529,
+        "persist_brier": 0.0678
+      },
+      {
+        "fold": 3,
+        "train_rows": 8736,
+        "test_rows": 2912,
+        "test_start": "2025-12-01 00:00:00+00:00",
+        "test_end": "2026-04-01 07:00:00+00:00",
+        "pos_rate": 0.1291,
+        "lgb_pr_auc": 0.3848,
+        "persist_pr_auc": 0.501,
+        "lgb_brier": 0.0964,
+        "persist_brier": 0.0957
+      },
+      {
+        "fold": 4,
+        "train_rows": 11648,
+        "test_rows": 2912,
+        "test_start": "2026-04-01 08:00:00+00:00",
+        "test_end": "2026-07-31 15:00:00+00:00",
+        "pos_rate": 0.067,
+        "lgb_pr_auc": 0.5518,
+        "persist_pr_auc": 0.5757,
+        "lgb_brier": 0.0453,
+        "persist_brier": 0.0528
+      },
+      {
+        "fold": 5,
+        "train_rows": 14560,
+        "test_rows": 2912,
+        "test_start": "2026-07-31 16:00:00+00:00",
+        "test_end": "2026-11-29 23:00:00+00:00",
+        "pos_rate": 0.0258,
+        "lgb_pr_auc": 0.0531,
+        "persist_pr_auc": 0.0737,
+        "lgb_brier": 0.0305,
+        "persist_brier": 0.0456
+      }
+    ]
+  }
+}
