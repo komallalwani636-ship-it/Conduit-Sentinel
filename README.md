@@ -2,7 +2,7 @@
 
 > Hyper-local agro-meteorology decision support for JKUAT (Juja, Kenya) — turning weather station telemetry into structured irrigation, rain-risk, spray-window, and heat-stress advisories in English and Kiswahili.
 
-[![Tests](https://img.shields.io/badge/pytest-105%20passed-brightgreen)](#6-source-and-setup)
+[![Tests](https://img.shields.io/badge/pytest-121%20passed-brightgreen)](#6-source-and-setup)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111.0-009688.svg)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-18.3.1-61DAFB.svg)](https://react.dev)
 [![Vite](https://img.shields.io/badge/Vite-5.2.13-646CFF.svg)](https://vitejs.dev)
@@ -84,46 +84,13 @@ Implemented in `src/llm/explainer.py`:
 
 ### Architecture
 
-```mermaid
-flowchart TD
-    subgraph Sources["Data Sources"]
-        C["Conduit@Empathy AWS\n(JKUAT Station)"]
-        OM["Open-Meteo API\n(Forecast / Archive)"]
-        NP["NASA POWER\n(Solar Climatology)"]
-    end
+![Conduit Sentinel Architecture Diagram](docs/architecture.svg)
 
-    subgraph Pipeline["Medallion Pipeline"]
-        B["Bronze\nRaw Ingest"]
-        S["Silver\nQC Flags (Never Drop)"]
-        G["Gold\nFeatures & Bias Correction"]
-    end
-
-    subgraph Core["Models & Decision Engine"]
-        M1["M1 Rain Risk\n(LightGBM / Persistence)"]
-        M2["M2 Anomaly & Dual-Gauge Faults"]
-        M4["M4 FAO-56 ET0 & Water Balance"]
-        M5["M5 WBGT Heat Stress"]
-        DE["Decision Engine\n(Structured Advisories + Evidence)"]
-    end
-
-    subgraph Serving["Serving & Delivery"]
-        API["FastAPI REST API"]
-        AI["Ask Sentinel\n(Cloud LLM + Deterministic Rule Engine)"]
-        TG["Telegram Alerts"]
-        WEB["React/Vite Dashboard\n(3D Rig, Map, Simulator)"]
-        USSD["In-Browser USSD/SMS Simulator\n(EN / Kiswahili + Speech)"]
-    end
-
-    C --> B
-    OM --> B
-    NP --> B
-    B --> S --> G
-    G --> M1 & M2 & M4 & M5
-    M1 & M2 & M4 & M5 --> DE
-    DE --> API & TG
-    API --> AI & WEB & USSD
-    AI --> WEB
-```
+### Technical Highlights
+- **Physics + QC before AI:** Dual-gauge cross-checking (`> 2.0 mm` → `CROSS_FAIL`), FAO-56 ET₀, and WBGT classification feed upstream of ML and LLMs.
+- **Honest walk-forward ML evaluation:** Reproduced on 17,520 hourly Open-Meteo ERA5 `historical_surrogate` rows for JKUAT (`docs/validation_report.md`) — 3h PR-AUC **0.4146** vs persistence **0.3147** (Brier **0.0544** vs **0.0638**).
+- **Guardrailed bilingual AI:** Numeric grounding verification, out-of-scope refusal, conservative pesticide safety wording, and **"Why this advice"** evidence panel — **100% grounded & 100% refusal** on our 36-prompt EN/Kiswahili eval (`docs/responsible_ai.md`).
+- **Hardened & zero-key ready:** Strict `FRONTEND_ORIGIN` CORS, server-side env keys only, rate limiting, externalized `config/scenarios.json`, and **121 passing pytest tests**.
 
 ### AI Coding Assistance Disclosure
 AI pair-programming assistants (Google Antigravity / Gemini) were used during development for prototyping, refactoring, documentation, and test scaffolding. Architectural choices, scientific formulas, and verification outputs are audited in the repository code and tests.
@@ -185,7 +152,7 @@ pip install -r requirements.txt
 cp .env.example .env
 cp web/.env.example web/.env
 
-# 4. Run the full test suite (105 tests currently passing)
+# 4. Run the full test suite (121 tests currently passing)
 pytest -q
 ```
 
@@ -209,9 +176,11 @@ docker compose up --build
 ```
 
 ### Test Suite
-Running `pytest -q` executes **105 tests** across `tests/`, including:
+Running `pytest -q` executes **121 tests** across `tests/`, including:
 - `tests/test_api.py` (7 tests)
 - `tests/test_llm.py` (2 tests — grounding check & 429 fallback)
+- `tests/test_grounding_and_swahili.py` (7 tests — numeric grounding, refusal, conservative spray wording, Kiswahili templates)
+- `tests/test_security_and_robustness.py` (9 tests — CORS, rate limiting, bad input, `/simulate` config, dual-gauge QC, storm simulation → Ask Sentinel)
 - `tests/test_qc.py`, `tests/test_features.py`, `tests/test_decision.py`, `tests/test_ingest.py`, `tests/test_conduit_collector.py`, `tests/test_telegram.py`
 - `tests/test_models/` (`test_rain_risk.py`, `test_anomaly.py`, `test_radiation.py`, `test_et0.py`, `test_heat.py`)
 
@@ -243,8 +212,10 @@ A shot-by-shot outline lives in [`docs/demo-script.md`](docs/demo-script.md).
 
 - [`docs/data-dictionary.md`](docs/data-dictionary.md) — Schema & sensor definitions
 - [`docs/decisions.md`](docs/decisions.md) — Architecture and technology decisions
-- [`docs/validation_report.md`](docs/validation_report.md) — Honest model validation status
-- [`docs/impact.md`](docs/impact.md) — Problem framing and expected impact
+- [`docs/validation_report.md`](docs/validation_report.md) — Walk-forward M1 rain-risk evaluation (`historical_surrogate`)
+- [`docs/responsible_ai.md`](docs/responsible_ai.md) — 36-prompt EN/Kiswahili eval, limitations, and safety framing
+- [`docs/deploy.md`](docs/deploy.md) — Free-tier Vercel/Netlify + Render/Fly deploy & `?demo=1` fallback
+- [`docs/impact.md`](docs/impact.md) — Defensible impact framing and explicit assumptions
 - [`docs/devpost.md`](docs/devpost.md) — Devpost submission copy
 - [`docs/demo-script.md`](docs/demo-script.md) — 3-minute demo video script
 
