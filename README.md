@@ -1,14 +1,32 @@
 # Conduit Sentinel
 
-> Hyper-local agro-meteorology decision support for JKUAT (Juja, Kenya) — turning weather station telemetry into structured irrigation, rain-risk, spray-window, and heat-stress advisories in English and Kiswahili.
+Hyper-local agro-meteorology decision support for JKUAT (Juja, Kenya) — turning weather station telemetry into irrigation, rain-risk, spray-window, and heat-stress advisories in English and Kiswahili.
 
-[![Tests](https://img.shields.io/badge/pytest-121%20passed-brightgreen)](#6-source-and-setup)
+[![Tests](https://img.shields.io/badge/pytest-123%20passed-brightgreen)](#6-source-and-setup)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111.0-009688.svg)](https://fastapi.tiangolo.com)
 [![React](https://img.shields.io/badge/React-18.3.1-61DAFB.svg)](https://react.dev)
 [![Vite](https://img.shields.io/badge/Vite-5.2.13-646CFF.svg)](https://vitejs.dev)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 *Built for **SLAY HACKS 2026** (Devpost).*
+
+![Conduit Sentinel Live Station Dashboard](docs/screenshots/01-dashboard-live-station.png)
+
+### Run It in 3 Commands (Zero API Keys)
+
+```bash
+git clone <your-repo-url> && cd Conduit-Sentinel
+pip install -r requirements.txt
+bash scripts/start_demo.sh   # Windows PowerShell: .\scripts\start_demo.ps1
+```
+Then open **`http://localhost:5173/?demo=1`** *(or run `docker compose up --build`)*.
+
+- **Demo Video:** *(Add 3-minute YouTube/Vimeo link here)* — script & narration in [`docs/demo-script.md`](docs/demo-script.md) and [`docs/narration.txt`](docs/narration.txt).
+- **Honest Limitations:**
+  - **Demo serving:** Without `data/gold/features.parquet`, `/risk/rain` serves **`demo mode: persistence baseline`** on labelled `demo_climatology` data (not live Conduit telemetry).
+  - **ML evaluation:** Walk-forward metrics (`3h PR-AUC 0.4127 vs 0.3147 persistence`) were measured offline on Open-Meteo ERA5 `historical_surrogate` data; on 24h (`0.2603 vs 0.3494`), LightGBM does not beat persistence.
+  - **Last-mile channels:** `*384*96#` USSD and SMS are **in-browser simulators**; Africa's Talking / Safaricom integration is roadmap.
+  - **Advisory scope:** Decision support only, not a guarantee; rain thresholds (`0.50` warning / `0.30` watch) were tuned on ERA5 surrogate data and must be re-validated on Conduit gauge data.
 
 ---
 
@@ -90,7 +108,7 @@ Implemented in `src/llm/explainer.py`:
 - **Physics + QC before AI:** Dual-gauge cross-checking (`> 2.0 mm` → `CROSS_FAIL`), FAO-56 ET₀, and WBGT classification feed upstream of ML and LLMs.
 - **Honest walk-forward ML evaluation:** Reproduced with `LightGBM 4.3.0` on 17,520 hourly Open-Meteo ERA5 `historical_surrogate` rows for JKUAT (`docs/validation_report.md`) — 3h PR-AUC **0.4127** vs persistence **0.3147** (Brier **0.0544** vs **0.0638**); 24h PR-AUC **0.2603** vs **0.3494** (Brier **0.0590** vs **0.0697**).
 - **Guardrailed bilingual AI:** Numeric grounding verification, out-of-scope refusal, conservative pesticide safety wording, and **"Why this advice"** evidence panel — **100% grounded & 100% refusal** on our 36-prompt EN/Kiswahili eval (`docs/responsible_ai.md`).
-- **Hardened & zero-key ready:** Strict `FRONTEND_ORIGIN` CORS, server-side env keys only, rate limiting, externalized `config/scenarios.json`, and **121 passing pytest tests**.
+- **Hardened & zero-key ready:** Strict `FRONTEND_ORIGIN` CORS, server-side env keys only, rate limiting, externalized `config/scenarios.json`, and **123 passing pytest tests**.
 
 ### AI Coding Assistance Disclosure
 AI pair-programming assistants (Google Antigravity / Gemini) were used during development for prototyping, refactoring, documentation, and test scaffolding. Architectural choices, scientific formulas, and verification outputs are audited in the repository code and tests.
@@ -152,7 +170,7 @@ pip install -r requirements.txt
 cp .env.example .env
 cp web/.env.example web/.env
 
-# 4. Run the full test suite (121 tests currently passing)
+# 4. Run the full test suite (123 tests currently passing)
 pytest -q
 ```
 
@@ -176,11 +194,11 @@ docker compose up --build
 ```
 
 ### Test Suite
-Running `pytest -q` executes **121 tests** across `tests/`, including:
+Running `pytest -q` executes **123 tests** across `tests/`, including:
 - `tests/test_api.py` (7 tests)
 - `tests/test_llm.py` (2 tests — grounding check & 429 fallback)
 - `tests/test_grounding_and_swahili.py` (7 tests — numeric grounding, refusal, conservative spray wording, Kiswahili templates)
-- `tests/test_security_and_robustness.py` (9 tests — CORS, rate limiting, bad input, `/simulate` config, dual-gauge QC, storm simulation → Ask Sentinel)
+- `tests/test_security_and_robustness.py` (10 tests — CORS, rate limiting, bad input, `/simulate` config, dual-gauge QC, storm simulation → Ask Sentinel, deterministic demo `/risk/rain`)
 - `tests/test_qc.py`, `tests/test_features.py`, `tests/test_decision.py`, `tests/test_ingest.py`, `tests/test_conduit_collector.py`, `tests/test_telegram.py`
 - `tests/test_models/` (`test_rain_risk.py`, `test_anomaly.py`, `test_radiation.py`, `test_et0.py`, `test_heat.py`)
 
