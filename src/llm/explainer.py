@@ -270,8 +270,6 @@ class LLMExplainer:
         self,
         question: str,
         llm_call: Callable | None = None,
-        api_key: str | None = None,
-        provider_preference: str | None = None,
     ) -> AssistantResult:
         started = time.monotonic()
         payloads = self._call_tools()
@@ -325,12 +323,7 @@ class LLMExplainer:
                 if status in (429, 503) and time.monotonic() - started > 2:
                     pass
         else:
-            text = self._try_providers(
-                question,
-                payloads,
-                api_key=api_key,
-                provider_preference=provider_preference,
-            )
+            text = self._try_providers(question, payloads)
             if text is not None:
                 provider = "llm"
                 if swahili and not self._is_swahili(text):
@@ -378,26 +371,8 @@ class LLMExplainer:
         self,
         question: str,
         payloads: dict,
-        api_key: str | None = None,
-        provider_preference: str | None = None,
     ) -> str | None:
-        if api_key:
-            pref = (provider_preference or "").lower()
-            if "groq" in pref or api_key.startswith("gsk_"):
-                try:
-                    result = self._call_groq(api_key, question, payloads)
-                    logger.info("Custom Groq responded OK (%d chars)", len(result))
-                    return result
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning("Custom Groq failed: %s", exc)
-            else:
-                try:
-                    result = self._call_gemini(api_key, question, payloads)
-                    logger.info("Custom Gemini responded OK (%d chars)", len(result))
-                    return result
-                except Exception as exc:  # noqa: BLE001
-                    logger.warning("Custom Gemini failed: %s", exc)
-
+        # Server-side environment keys only; client-supplied keys are never accepted.
         groq_key = os.environ.get("GROQ_API_KEY")
         if groq_key:
             try:

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import os
 import time
+from pathlib import Path
 
 # Load .env on startup so GEMINI_API_KEY etc. are available without shell export
 try:
@@ -31,39 +33,62 @@ store = AppStore()
 _hits: dict[str, deque[float]] = defaultdict(deque)
 _latest_cache: tuple[float, dict] | None = None
 
-frontend_origin = os.environ.get("FRONTEND_ORIGIN", "http://localhost:5173")
+_SCENARIOS_PATH = Path(__file__).resolve().parent.parent.parent / "config" / "scenarios.json"
+
+
+def _load_scenarios() -> dict[str, dict]:
+    with _SCENARIOS_PATH.open("r", encoding="utf-8") as f:
+        data = json.load(f)
+    return data.get("scenarios", {})
+
+
+def _allowed_origins() -> list[str]:
+    raw = os.environ.get("FRONTEND_ORIGIN", "").strip()
+    if raw:
+        return [o.strip().rstrip("/") for o in raw.split(",") if o.strip() and o.strip() != "*"]
+    return ["http://localhost:5173", "http://127.0.0.1:5173"]
 
 
 def _is_allowed_origin(origin: str | None) -> bool:
-    return True
+    if not origin:
+        return False
+    return origin.strip().rstrip("/") in _allowed_origins()
 
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=".*",
+    allow_origins=_allowed_origins(),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "X-Demo-Mode", "Authorization"],
 )
 
 
 @app.middleware("http")
 async def security_middleware(request: Request, call_next):
     origin = request.headers.get("origin")
-    cors_headers = {
-        "Access-Control-Allow-Origin": origin if _is_allowed_origin(origin) and origin else "*",
-        "Access-Control-Allow-Credentials": "true",
-        "Access-Control-Allow-Methods": "*",
-        "Access-Control-Allow-Headers": "*",
-    }
+    origin_allowed = _is_allowed_origin(origin)
+    cors_headers: dict[str, str] = {}
+    if origin_allowed and origin:
+        cors_headers = {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, X-Demo-Mode, Authorization",
+            "Vary": "Origin",
+        }
     if request.method == "OPTIONS":
+        if origin and not origin_allowed:
+            return JSONResponse(
+                status_code=403,
+                content={"error": "cors_denied", "detail": "Origin not allowed"},
+            )
         return JSONResponse(status_code=200, content={"status": "ok"}, headers=cors_headers)
 
-    if origin and not _is_allowed_origin(origin):
+    if origin and not origin_allowed:
         return JSONResponse(
             status_code=403,
             content={"error": "cors_denied", "detail": "Origin not allowed"},
-            headers=cors_headers,
         )
 
     ip = request.client.host if request.client else "unknown"
@@ -72,8 +97,7 @@ async def security_middleware(request: Request, call_next):
     while bucket and now - bucket[0] > 60:
         bucket.popleft()
 
-    # Generous limit for localhost / development / automated test runs
-    limit = 2000 if ip in ("127.0.0.1", "localhost", "testclient") else 60
+    limit = int(os.environ.get("RATE_LIMIT_LOCAL", "2000")) if ip in ("127.0.0.1", "localhost", "testclient") else int(os.environ.get("RATE_LIMIT_PER_MIN", "60"))
     if len(bucket) >= limit:
         retry = int(max(1, 60 - (now - bucket[0])))
         return JSONResponse(
@@ -83,9 +107,10 @@ async def security_middleware(request: Request, call_next):
         )
     bucket.append(now)
     response = await call_next(request)
-    if origin and _is_allowed_origin(origin):
+    if origin_allowed and origin:
         response.headers["Access-Control-Allow-Origin"] = origin
         response.headers["Access-Control-Allow-Credentials"] = "true"
+        response.headers["Vary"] = "Origin"
     return response
 
 
@@ -213,11 +238,13 @@ def advisories():
 
 @app.post("/assistant")
 def assistant(body: AssistantRequest):
-    result = _explainer().explain(
-        body.question,
-        api_key=body.api_key,
-        provider_preference=body.provider,
-    )
+    question = body.question.strip()
+    if not question:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "invalid_question", "detail": "Question must not be empty or whitespace"},
+        )
+    result = _explainer().explain(question)
     return {
         "answer": result.answer,
         "response_type": result.response_type,
@@ -235,77 +262,17 @@ def assistant(body: AssistantRequest):
     }
 
 
+@app.get("/simulate/scenarios")
+def simulate_scenarios():
+    """Return documented synthetic scenario presets from config/scenarios.json."""
+    return {"simulated": True, "scenarios": _load_scenarios()}
+
+
 @app.post("/simulate")
 def simulate(req: SimulationRequest):
-    """Interactive What-If Simulation Studio for hackathon demo & evaluation."""
+    """Interactive What-If Simulation Studio using documented presets in config/scenarios.json."""
     scenario = (req.scenario or "normal").lower()
-    presets = {
-        "storm": {
-            "temp_c": 18.5,
-            "rh_pct": 94.0,
-            "solar_wm2": 95.0,
-            "wind_ms": 9.2,
-            "rain_gauge_1_mm": 18.5,
-            "rain_gauge_2_mm": 18.2,
-            "pressure_hpa": 1004.0,
-            "p_rain_3h": 0.89,
-            "p_rain_24h": 0.95,
-            "soil_water_mm": 12.0,
-            "label": "Severe Storm & Torrential Rain",
-        },
-        "heatwave": {
-            "temp_c": 36.8,
-            "rh_pct": 74.0,
-            "solar_wm2": 980.0,
-            "wind_ms": 1.1,
-            "rain_gauge_1_mm": 0.0,
-            "rain_gauge_2_mm": 0.0,
-            "pressure_hpa": 1018.0,
-            "p_rain_3h": 0.04,
-            "p_rain_24h": 0.10,
-            "soil_water_mm": -18.5,
-            "label": "Extreme Heatwave & High Radiation",
-        },
-        "drought": {
-            "temp_c": 33.2,
-            "rh_pct": 24.0,
-            "solar_wm2": 880.0,
-            "wind_ms": 4.8,
-            "rain_gauge_1_mm": 0.0,
-            "rain_gauge_2_mm": 0.0,
-            "pressure_hpa": 1015.0,
-            "p_rain_3h": 0.02,
-            "p_rain_24h": 0.05,
-            "soil_water_mm": -32.4,
-            "label": "Severe Soil Drought Deficit",
-        },
-        "sensor_fault": {
-            "temp_c": 22.0,
-            "rh_pct": 65.0,
-            "solar_wm2": 450.0,
-            "wind_ms": 2.5,
-            "rain_gauge_1_mm": 12.5,
-            "rain_gauge_2_mm": 0.0,  # Cross-fail discrepancy
-            "pressure_hpa": 1013.0,
-            "p_rain_3h": 0.45,
-            "p_rain_24h": 0.50,
-            "soil_water_mm": 0.0,
-            "label": "Sensor Discrepancy & QC Anomaly",
-        },
-        "normal": {
-            "temp_c": 22.8,
-            "rh_pct": 66.0,
-            "solar_wm2": 420.0,
-            "wind_ms": 2.6,
-            "rain_gauge_1_mm": 0.0,
-            "rain_gauge_2_mm": 0.0,
-            "pressure_hpa": 1014.0,
-            "p_rain_3h": 0.08,
-            "p_rain_24h": 0.15,
-            "soil_water_mm": -4.2,
-            "label": "Normal Optimal Growing Conditions",
-        },
-    }
+    presets = _load_scenarios()
     base = presets.get(scenario, presets["normal"]).copy()
     if req.temp_c is not None:
         base["temp_c"] = req.temp_c
@@ -402,7 +369,9 @@ def simulate(req: SimulationRequest):
     }
 
     return {
-        "scenario": scenario,
+        "simulated": True,
+        "data_source": "simulation",
+        "scenario": scenario if scenario in presets else "normal",
         "label": base.get("label", scenario.capitalize()),
         "sensors": sensors,
         "et0_today_mm": round(et0_val, 2),

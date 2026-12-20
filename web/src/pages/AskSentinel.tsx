@@ -57,27 +57,13 @@ export function AskSentinel() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showConfig, setShowConfig] = useState(false);
-  const [apiKey, setApiKey] = useState("");
-  const [provider, setProvider] = useState<"gemini" | "groq">("gemini");
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const savedKey = localStorage.getItem("sentinel_api_key") || "";
-    const savedProvider = (localStorage.getItem("sentinel_provider") as any) || "gemini";
-    setApiKey(savedKey);
-    setProvider(savedProvider);
+    // Clear any legacy client-side API key saved by older builds.
+    localStorage.removeItem("sentinel_api_key");
+    localStorage.removeItem("sentinel_provider");
   }, []);
-
-  function saveConfig(key: string, prov: "gemini" | "groq") {
-    setApiKey(key);
-    setProvider(prov);
-    if (key.trim()) {
-      localStorage.setItem("sentinel_api_key", key.trim());
-    } else {
-      localStorage.removeItem("sentinel_api_key");
-    }
-    localStorage.setItem("sentinel_provider", prov);
-  }
 
   async function send(q: string) {
     if (!q.trim() || loading) return;
@@ -88,16 +74,10 @@ export function AskSentinel() {
     setMessages((m) => [...m, { role: "assistant", text: "", loading: true }]);
 
     try {
-      const payload: Record<string, any> = { question: q };
-      if (apiKey.trim()) {
-        payload.api_key = apiKey.trim();
-        payload.provider = provider;
-      }
-
       const response = await fetch(`${API_URL}/assistant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ question: q }),
       });
       if (!response.ok) {
         throw new Error(`Server error: ${response.status}`);
@@ -150,64 +130,20 @@ export function AskSentinel() {
         <button
           onClick={() => setShowConfig(!showConfig)}
           className="apple-btn apple-btn-secondary"
+          aria-expanded={showConfig}
           style={{ fontSize: 12, height: 36, padding: "0 14px", marginTop: 4 }}
         >
-          {showConfig ? "Close Settings" : apiKey ? "AI Settings (Active)" : "AI Settings (Optional)"}
+          {showConfig ? "Hide Engine Info" : "Engine & Privacy Info"}
         </button>
       </div>
 
-      {/* Optional AI Configuration Panel */}
+      {/* Server-side AI Engine Notice */}
       {showConfig && (
         <div className="apple-card" style={{ padding: "20px 24px", marginBottom: 28 }}>
-          <p className="apple-subhead" style={{ marginBottom: 8 }}>AI Engine Configuration</p>
-          <p style={{ fontSize: 13, color: "#6e6e73", marginBottom: 16, lineHeight: 1.4 }}>
-            By default, Sentinel runs its built-in <strong>Telemetry-Grounded Agro-Intelligence Engine</strong> completely offline with zero API keys required. You can optionally paste a Gemini or Groq key below to enable cloud LLM synthesis.
+          <p className="apple-subhead" style={{ marginBottom: 8 }}>Server-Side Engine Configuration</p>
+          <p style={{ fontSize: 13, color: "#515154", margin: 0, lineHeight: 1.5 }}>
+            For security, browser-supplied API keys are disabled and never stored in localStorage. Cloud LLM keys (<code>GROQ_API_KEY</code> or <code>GEMINI_API_KEY</code>) are read strictly from server environment variables. With no keys configured, Sentinel runs its deterministic offline rule-based engine using tool outputs only.
           </p>
-
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginBottom: 14 }}>
-            <div style={{ flex: "1 1 200px" }}>
-              <label style={{ fontSize: 11, fontWeight: 600, color: "#86868b", display: "block", marginBottom: 4 }}>
-                Cloud Provider
-              </label>
-              <select
-                className="input"
-                value={provider}
-                onChange={(e) => saveConfig(apiKey, e.target.value as any)}
-                style={{ height: 38, fontSize: 13, width: "100%" }}
-              >
-                <option value="gemini">Google Gemini (3.8 Flash / 3.6 Flash / 3.1 Flash-Lite)</option>
-                <option value="groq">Groq (GPT-OSS / Qwen 3.8 / Llama 3.1 8B)</option>
-              </select>
-            </div>
-
-            <div style={{ flex: "2 1 320px" }}>
-              <label style={{ fontSize: 11, fontWeight: 600, color: "#86868b", display: "block", marginBottom: 4 }}>
-                API Key (Optional)
-              </label>
-              <input
-                type="password"
-                className="input"
-                placeholder={provider === "gemini" ? "AIzaSy..." : "gsk_..."}
-                value={apiKey}
-                onChange={(e) => saveConfig(e.target.value, provider)}
-                style={{ height: 38, fontSize: 13, width: "100%" }}
-              />
-            </div>
-          </div>
-
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 12 }}>
-            <span style={{ color: apiKey ? "#248a3d" : "#0071e3", fontWeight: 600 }}>
-              {apiKey ? `✓ Key configured for ${provider === "gemini" ? "Gemini" : "Groq"}` : "• Currently running Offline Local Agro-Engine"}
-            </span>
-            {apiKey && (
-              <button
-                onClick={() => saveConfig("", provider)}
-                style={{ background: "none", border: "none", color: "#d70015", cursor: "pointer", fontSize: 11, fontWeight: 600 }}
-              >
-                Remove Key
-              </button>
-            )}
-          </div>
         </div>
       )}
 

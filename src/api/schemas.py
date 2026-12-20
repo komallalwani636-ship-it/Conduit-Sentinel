@@ -53,9 +53,7 @@ class IrrigationResponse(BaseModel):
 
 
 class AssistantRequest(BaseModel):
-    question: str
-    api_key: Optional[str] = None
-    provider: Optional[str] = None
+    question: str = Field(..., min_length=1, max_length=1000)
 
 
 class AssistantResponse(BaseModel):

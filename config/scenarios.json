@@ -1,0 +1,75 @@
+{
+  "_comment": "Documented synthetic scenario presets for POST /simulate. All /simulate responses are labelled simulated: true and are NOT live Conduit@Empathy station observations.",
+  "scenarios": {
+    "storm": {
+      "label": "Severe Storm & Torrential Rain",
+      "description": "High rainfall, gusty wind, low solar radiation, elevated 3h/24h rain risk triggers warning advisory.",
+      "temp_c": 18.5,
+      "rh_pct": 94.0,
+      "solar_wm2": 95.0,
+      "wind_ms": 9.2,
+      "rain_gauge_1_mm": 18.5,
+      "rain_gauge_2_mm": 18.2,
+      "pressure_hpa": 1004.0,
+      "p_rain_3h": 0.89,
+      "p_rain_24h": 0.95,
+      "soil_water_mm": 12.0
+    },
+    "heatwave": {
+      "label": "Extreme Heatwave & High Radiation",
+      "description": "High ambient temperature and humidity trigger High/Extreme WBGT heat-stress advisory.",
+      "temp_c": 36.8,
+      "rh_pct": 74.0,
+      "solar_wm2": 980.0,
+      "wind_ms": 1.1,
+      "rain_gauge_1_mm": 0.0,
+      "rain_gauge_2_mm": 0.0,
+      "pressure_hpa": 1018.0,
+      "p_rain_3h": 0.04,
+      "p_rain_24h": 0.10,
+      "soil_water_mm": -18.5
+    },
+    "drought": {
+      "label": "Severe Soil Drought Deficit",
+      "description": "Deep soil water deficit (-32.4 mm) crosses the -20 mm irrigation threshold.",
+      "temp_c": 33.2,
+      "rh_pct": 24.0,
+      "solar_wm2": 880.0,
+      "wind_ms": 4.8,
+      "rain_gauge_1_mm": 0.0,
+      "rain_gauge_2_mm": 0.0,
+      "pressure_hpa": 1015.0,
+      "p_rain_3h": 0.02,
+      "p_rain_24h": 0.05,
+      "soil_water_mm": -32.4
+    },
+    "sensor_fault": {
+      "label": "Sensor Discrepancy & QC Anomaly",
+      "description": "Dual rain gauges diverge by 12.5 mm (> 2.0 mm tolerance) to trigger CROSS_FAIL QC flags.",
+      "temp_c": 22.0,
+      "rh_pct": 65.0,
+      "solar_wm2": 450.0,
+      "wind_ms": 2.5,
+      "rain_gauge_1_mm": 12.5,
+      "rain_gauge_2_mm": 0.0,
+      "pressure_hpa": 1013.0,
+      "p_rain_3h": 0.45,
+      "p_rain_24h": 0.50,
+      "soil_water_mm": 0.0
+    },
+    "normal": {
+      "label": "Normal Optimal Growing Conditions",
+      "description": "Typical mild highland baseline with OK QC flags across all sensors.",
+      "temp_c": 22.8,
+      "rh_pct": 66.0,
+      "solar_wm2": 420.0,
+      "wind_ms": 2.6,
+      "rain_gauge_1_mm": 0.0,
+      "rain_gauge_2_mm": 0.0,
+      "pressure_hpa": 1014.0,
+      "p_rain_3h": 0.08,
+      "p_rain_24h": 0.15,
+      "soil_water_mm": -4.2
+    }
+  }
+}
