@@ -88,7 +88,7 @@ Implemented in `src/llm/explainer.py`:
 
 ### Technical Highlights
 - **Physics + QC before AI:** Dual-gauge cross-checking (`> 2.0 mm` → `CROSS_FAIL`), FAO-56 ET₀, and WBGT classification feed upstream of ML and LLMs.
-- **Honest walk-forward ML evaluation:** Reproduced on 17,520 hourly Open-Meteo ERA5 `historical_surrogate` rows for JKUAT (`docs/validation_report.md`) — 3h PR-AUC **0.4146** vs persistence **0.3147** (Brier **0.0544** vs **0.0638**).
+- **Honest walk-forward ML evaluation:** Reproduced with `LightGBM 4.3.0` on 17,520 hourly Open-Meteo ERA5 `historical_surrogate` rows for JKUAT (`docs/validation_report.md`) — 3h PR-AUC **0.4127** vs persistence **0.3147** (Brier **0.0544** vs **0.0638**); 24h PR-AUC **0.2603** vs **0.3494** (Brier **0.0590** vs **0.0697**).
 - **Guardrailed bilingual AI:** Numeric grounding verification, out-of-scope refusal, conservative pesticide safety wording, and **"Why this advice"** evidence panel — **100% grounded & 100% refusal** on our 36-prompt EN/Kiswahili eval (`docs/responsible_ai.md`).
 - **Hardened & zero-key ready:** Strict `FRONTEND_ORIGIN` CORS, server-side env keys only, rate limiting, externalized `config/scenarios.json`, and **121 passing pytest tests**.
 

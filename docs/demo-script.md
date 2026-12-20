@@ -32,7 +32,7 @@
 ### 2:30–3:00 — Honest AI Evaluation, Impact & What's Next
 - **Visual:** Quickly pan over `docs/validation_report.md`, `docs/responsible_ai.md`, and `docs/architecture.svg` (or `/irrigation` 7-day FAO-56 planner).
 - **Voiceover:**
-  > "We evaluated honestly: on 17,520 hours of Open-Meteo ERA5 `historical_surrogate` data for JKUAT, our 3-hour gradient-boosted model beats rolling persistence (`PR-AUC 0.415 vs 0.315`, `Brier 0.054 vs 0.064`), while persistence still leads at 24 hours—pointing clearly to adding NWP probabilities next. All 121 tests pass, and our 36-prompt EN/Kiswahili eval hits 100% grounding and out-of-scope refusal. Next steps: live Conduit history ingestion, native-speaker Kiswahili review, and Africa's Talking pilot deployment."
+  > "We evaluated honestly with LightGBM 4.3.0: on 17,520 hours of Open-Meteo ERA5 `historical_surrogate` data for JKUAT, our 3-hour model beats rolling persistence (`PR-AUC 0.413 vs 0.315`, `Brier 0.054 vs 0.064`), while persistence still leads at 24 hours—pointing clearly to adding NWP probabilities next. All 121 tests pass, and our 36-prompt EN/Kiswahili eval hits 100% grounding and out-of-scope refusal. Next steps: live Conduit history ingestion, native-speaker Kiswahili review, and Africa's Talking pilot deployment."
 
 ---
 

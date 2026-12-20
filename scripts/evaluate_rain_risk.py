@@ -13,7 +13,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from sklearn.metrics import average_precision_score, brier_score_loss
+from sklearn.metrics import average_precision_score, brier_score_loss, precision_score, recall_score
 
 try:
     import lightgbm as lgb
@@ -214,10 +214,27 @@ def walk_forward_eval(feat: pd.DataFrame, target_col: str, persist_denom: float,
     per_cat = np.concatenate(all_persist)
     precip_cat = np.concatenate(all_precip)
 
-    lead_lgb_50 = event_lead_time_stats(precip_cat, lgb_cat, threshold=0.50, lookback_hours=3)
-    lead_per_50 = event_lead_time_stats(precip_cat, per_cat, threshold=0.50, lookback_hours=3)
-    lead_lgb_70 = event_lead_time_stats(precip_cat, lgb_cat, threshold=0.70, lookback_hours=3)
-    lead_per_70 = event_lead_time_stats(precip_cat, per_cat, threshold=0.70, lookback_hours=3)
+    thresholds_metrics = []
+    for thr in (0.30, 0.40, 0.50, 0.70):
+        pred_bin = (lgb_cat >= thr).astype(int)
+        per_bin = (per_cat >= thr).astype(int)
+        onset_l = event_lead_time_stats(precip_cat, lgb_cat, threshold=thr, lookback_hours=3)
+        onset_p = event_lead_time_stats(precip_cat, per_cat, threshold=thr, lookback_hours=3)
+        thresholds_metrics.append({
+            "threshold": thr,
+            "lgb_precision": round(float(precision_score(y_cat, pred_bin, zero_division=0)), 4),
+            "lgb_recall": round(float(recall_score(y_cat, pred_bin, zero_division=0)), 4),
+            "lgb_alerts": int(pred_bin.sum()),
+            "persist_precision": round(float(precision_score(y_cat, per_bin, zero_division=0)), 4),
+            "persist_recall": round(float(recall_score(y_cat, per_bin, zero_division=0)), 4),
+            "onset_lgb": onset_l,
+            "onset_persist": onset_p,
+        })
+
+    lead_lgb_50 = thresholds_metrics[2]["onset_lgb"]
+    lead_per_50 = thresholds_metrics[2]["onset_persist"]
+    lead_lgb_70 = thresholds_metrics[3]["onset_lgb"]
+    lead_per_70 = thresholds_metrics[3]["onset_persist"]
 
     return {
         "target": target_col,
@@ -228,6 +245,7 @@ def walk_forward_eval(feat: pd.DataFrame, target_col: str, persist_denom: float,
         "persist_pr_auc": round(float(average_precision_score(y_cat, per_cat)), 4),
         "lgb_brier": round(float(brier_score_loss(y_cat, lgb_cat)), 4),
         "persist_brier": round(float(brier_score_loss(y_cat, per_cat)), 4),
+        "threshold_sweep": thresholds_metrics,
         "lead_time_p50_lgb": lead_lgb_50,
         "lead_time_p50_persist": lead_per_50,
         "lead_time_p70_lgb": lead_lgb_70,
@@ -275,6 +293,20 @@ def main() -> int:
     l70_l = res_3h["lead_time_p70_lgb"]
     l70_p = res_3h["lead_time_p70_persist"]
 
+    sweep_lines = [
+        "| Threshold | GBDT Precision (hr) | GBDT Recall (hr) | GBDT Alerts (hr) | Persist Precision (hr) | Persist Recall (hr) | Onset Hits / Events | Mean Lead (h) |",
+        "|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    for row in res_3h["threshold_sweep"]:
+        on = row["onset_lgb"]
+        lt = f"{on['mean_lead_time_h']:.2f}" if on["mean_lead_time_h"] is not None else "n/a"
+        sweep_lines.append(
+            f"| `p >= {row['threshold']:.2f}` | {row['lgb_precision']:.4f} | {row['lgb_recall']:.4f} | "
+            f"{row['lgb_alerts']} | {row['persist_precision']:.4f} | {row['persist_recall']:.4f} | "
+            f"{on['hits']}/{on['events']} ({100.0 * on['hits'] / max(on['events'], 1):.1f}%) | {lt} |"
+        )
+    sweep_table = "\n".join(sweep_lines)
+
     report = f"""# M1 Rain-Risk Validation Report (Walk-Forward, Historical Surrogate)
 
 > **Data provenance notice:** Live Conduit@Empathy station history is not present in this checkout.
@@ -304,6 +336,16 @@ python scripts/evaluate_rain_risk.py
 | **24h** (next 24h rain ≥ 10.0 mm) | {res_24h['oof_rows']} | {res_24h['pos_rate']:.3f} ({res_24h['pos_count']} hrs) | **{res_24h['lgb_pr_auc']:.4f}** | {res_24h['persist_pr_auc']:.4f} | **{res_24h['lgb_brier']:.4f}** | {res_24h['persist_brier']:.4f} |
 
 *Lower Brier score is better; higher PR-AUC is better.*
+
+## 3-Hour Precision / Recall Threshold Sweep & Alert-Threshold Trade-Off
+
+{sweep_table}
+
+**Alert-threshold trade-off:** Lowering the alert threshold (e.g., from `0.50` to `0.30`) increases recall and catches more rain-event onsets ahead of time, but triggers substantially more false-positive alerts (lower precision) and risks farmer alert fatigue; raising it to `0.70` prioritizes high precision at the cost of missing most sudden cold-start convective onsets.
+
+## 24-Hour Advisory Dependence
+
+In `src/decision/rules.py` (lines 81–98), the 24-hour `rain_risk` **`info`** advisory **does depend on M1's `p_rain_24h` output** (`elif p24 > 0.50 and p3 <= 0.70`), whereas the higher-severity **`warning`** advisory depends on `p_rain_3h > 0.70`. Because rolling persistence still outperforms the current GBDT on 24h PR-AUC on this reanalysis surrogate, adding real-time NWP precipitation probability (`om_precip_prob`) is a priority before treating 24h model rankings as operationally reliable.
 
 ## 3-Hour Event Onset Detection & Lead Time
 

@@ -50,7 +50,7 @@ const PIPELINE_STAGES = [
     step: "05",
     tag: "NATURAL LANGUAGE",
     title: "Multilingual AI Agricultural Explainer",
-    desc: "Farmers query current conditions and farm actions via conversational AI in both English and Swahili ('Je, ninaweza kumwagilia mazao leo?'). Strict no-hallucination constraint guarantees answers only cite verified live telemetry tools.",
+    desc: "Farmers query current conditions and farm actions via conversational AI in both English and Swahili ('Je, ninaweza kumwagilia mazao leo?'). A numeric grounding gate verifies numbers against tool outputs and falls back to the deterministic rule-based engine when ungrounded.",
     metric: () => "English & Swahili AI",
     color: "#5856d6",
     bg: "rgba(88, 86, 214, 0.1)",
