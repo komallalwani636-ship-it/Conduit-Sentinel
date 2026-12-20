@@ -54,6 +54,7 @@ class IrrigationResponse(BaseModel):
 
 class AssistantRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=1000)
+    simulation_context: Optional[dict[str, Any]] = None
 
 
 class AssistantResponse(BaseModel):

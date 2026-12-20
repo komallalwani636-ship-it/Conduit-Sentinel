@@ -14,15 +14,22 @@ export function FarmerDispatch() {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
   const [activeFarmer, setActiveFarmer] = useState("wanjiku");
 
-  const obs = state.latest?.sensors || {};
+  const obs = state.observations?.sensors || {};
   const temp = obs.temp_sht_c?.value ?? 22.4;
   const rh = obs.humidity_sht_pct?.value ?? 68;
   const wind = obs.wind_speed_ms?.value ?? 2.1;
+  const rg1Flag = obs.rain_gauge_1_mm?.qc_flag || "OK";
+  const rg2Flag = obs.rain_gauge_2_mm?.qc_flag || "OK";
+  const gaugeMismatch = rg1Flag === "CROSS_FAIL" || rg2Flag === "CROSS_FAIL";
   const p3 = (state.rainRisk?.p_rain_3h ?? 0.15) * 100;
   const p24 = (state.rainRisk?.p_rain_24h ?? 0.25) * 100;
   const et0 = state.irrigation?.et0_today_mm ?? 4.2;
   const soilWater = state.irrigation?.water_balance_mm ?? -8.4;
-  const irrAction = state.irrigation?.irrigation_action ?? "No irrigation required today";
+  const irrRequired = Boolean(state.irrigation?.irrigation_required);
+  const sprayRiskHigh = wind > 4.0 || p3 > 25;
+  const dataSourceBadge = state.isSimulated
+    ? `SIMULATED: ${state.simulatedScenario || "Scenario"}`
+    : state.observations?.data_source || "Demo Climatology";
 
   function handleUssdSend(choice?: string) {
     const val = (choice ?? inputVal).trim();
@@ -57,7 +64,7 @@ export function FarmerDispatch() {
       location: "Juja Farm (Sector B)",
       crop: "Maize & Beans (2.5 Acres)",
       phone: "+254 722 ••• 419",
-      smsText: `[SENTINEL JKUAT] Habari Mama Wanjiku: Mvukizo leo ni ${et0.toFixed(1)} mm. Unyevu wa shamba una upungufu wa ${Math.abs(soilWater).toFixed(1)} mm. Hatari ya mvua 24h ni ${p24.toFixed(0)}%. Ushauri: Mwagilia mimea mapema kabla ya 08:00 EAT. Piga *384*96# kwa maelezo zaidi.`,
+      smsText: `[SENTINEL JKUAT] Habari Mama Wanjiku: Mvukizo leo ni ${et0.toFixed(1)} mm. Mizani ya maji shambani ni ${soilWater.toFixed(1)} mm. Hatari ya mvua 24h ni ${p24.toFixed(0)}%. Ushauri: ${irrRequired ? "Mwagilia mapema kabla ya saa 2:00 asubuhi (08:00 EAT)." : "Hakuna haja ya kumwagilia leo."} *384*96#`,
       smsLang: "sw" as const,
     },
     kamau: {
@@ -65,7 +72,7 @@ export function FarmerDispatch() {
       location: "Kalimoni Greenhouses",
       crop: "Drip Tomatoes & Capsicum",
       phone: "+254 733 ••• 882",
-      smsText: `[SENTINEL JKUAT] Field Advisory: Today's solar radiation is strong. Wind speed is ${wind.toFixed(1)} m/s (safe for foliar feeding). Irrigation requirement: ${et0.toFixed(1)} mm. Spray window is OPTIMAL until 14:00 EAT. Free USSD: *384*96#`,
+      smsText: `[SENTINEL JKUAT] Field Advisory: Wind speed is ${wind.toFixed(1)} m/s, 3h rain risk ${p3.toFixed(0)}%. ET0: ${et0.toFixed(1)} mm. ${sprayRiskHigh ? "DELAY SPRAYING — wind/rain exceeds safe guidelines." : "CAUTION — conditions appear within guidelines; verify product label & PPE."} (Simulated *384*96#)`,
       smsLang: "en" as const,
     },
     otieno: {
@@ -73,7 +80,7 @@ export function FarmerDispatch() {
       location: "Ndarugu River Basin",
       crop: "Kales & Traditional Vegetables",
       phone: "+254 710 ••• 154",
-      smsText: `[SENTINEL JKUAT] Tahadhari ya Mvua: Hatari ya mvua masaa 3 ni ${p3.toFixed(0)}%. Kasi ya upepo ni ${wind.toFixed(1)} m/s. Usinyunyizie viuatilifu kwa sasa ili kuzuia dawa kuoshwa mtoni. Unyevu wa udongo unatosha. Huduma ya bure *384*96#`,
+      smsText: `[SENTINEL JKUAT] Tahadhari ya Mvua: Hatari ya mvua masaa 3 ni ${p3.toFixed(0)}%. Kasi ya upepo ni ${wind.toFixed(1)} m/s. ${sprayRiskHigh ? "Sitisha kupulizia dawa kwa sasa ili kuzuia kupeperuka au kuoshwa." : "Angalia lebo ya dawa na vaa PPE kabla ya kupulizia."} ${gaugeMismatch ? "Tahadhari: Vipimamvua havilingani (CROSS_FAIL)." : ""} (Demo *384*96#)`,
       smsLang: "sw" as const,
     },
   };
@@ -209,11 +216,12 @@ export function FarmerDispatch() {
                   </p>
                   <p style={{ margin: 0 }}>• Mvukizo (ET0): {et0.toFixed(1)} mm/siku</p>
                   <p style={{ margin: 0 }}>• Upungufu: {Math.abs(soilWater).toFixed(1)} mm</p>
-                  <p style={{ margin: "4px 0 0 0", color: "#fbd38d" }}>
-                    {ussd.lang === "sw"
-                      ? "Ushauri: Mwagilia mimea mapema kabla ya saa 2:00 asubuhi."
-                      : "Prescription: Irrigate early morning before 08:00 EAT."}
+                  <p style={{ margin: "4px 0 0 0", color: irrRequired ? "#fbd38d" : "#9ae6b4" }}>
+                    {irrRequired
+                      ? (ussd.lang === "sw" ? "Ushauri: Mwagilia mapema kabla ya saa 2:00 asubuhi." : "Prescription: Irrigate early morning before 08:00 EAT.")
+                      : (ussd.lang === "sw" ? "Ushauri: Hakuna haja ya kumwagilia leo." : "No irrigation required today.")}
                   </p>
+                  <p style={{ margin: "4px 0 0 0", fontSize: 10, color: "#9ae6b4" }}>{dataSourceBadge}</p>
                   <p style={{ margin: "8px 0 0 0", color: "#9ae6b4" }}>0. Rudi Nyuma (Back)</p>
                 </div>
               )}
@@ -225,10 +233,10 @@ export function FarmerDispatch() {
                   </p>
                   <p style={{ margin: 0 }}>• Upepo: {wind.toFixed(1)} m/s (Salama &lt; 4.0)</p>
                   <p style={{ margin: 0 }}>• Hatari Mvua 3h: {p3.toFixed(0)}%</p>
-                  <p style={{ margin: "4px 0 0 0", color: wind < 4.0 ? "#9ae6b4" : "#feb2b2" }}>
-                    {wind < 4.0
-                      ? (ussd.lang === "sw" ? "HALI INAFAA: Upepo uko salama." : "OPTIMAL: Safe spray conditions.")
-                      : (ussd.lang === "sw" ? "HATARI: Upepo mkali unapeperusha dawa." : "UNFAVORABLE: High drift risk.")}
+                  <p style={{ margin: "4px 0 0 0", color: !sprayRiskHigh ? "#9ae6b4" : "#feb2b2" }}>
+                    {!sprayRiskHigh
+                      ? (ussd.lang === "sw" ? "TAHADHARI: Angalia lebo ya dawa na vaa PPE." : "CAUTION: Within limits — check label & PPE.")
+                      : (ussd.lang === "sw" ? "SITISHA: Upepo/mvua inazidi kiwango salama." : "DELAY: High drift or rain wash-off risk.")}
                   </p>
                   <p style={{ margin: "8px 0 0 0", color: "#9ae6b4" }}>0. Rudi Nyuma (Back)</p>
                 </div>
@@ -255,6 +263,7 @@ export function FarmerDispatch() {
               <div style={{ display: "flex", gap: 8 }}>
                 <input
                   type="text"
+                  aria-label="USSD menu choice input"
                   value={inputVal}
                   onChange={(e) => setInputVal(e.target.value)}
                   placeholder="Enter 1, 2, 3... or 0"

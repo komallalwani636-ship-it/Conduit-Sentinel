@@ -126,3 +126,32 @@ def test_zero_key_offline_and_demo_mode(monkeypatch):
     assert body["response_type"] == "agent"
     assert body["grounded"] is True
     assert len(body["evidence"]) >= 3
+
+
+def test_assistant_explains_active_storm_simulation():
+    sim = client.post("/simulate", json={"scenario": "storm"}).json()
+    res = client.post(
+        "/assistant",
+        json={
+            "question": "Je, inafaa kupulizia dawa za mimea leo?",
+            "simulation_context": {
+                "simulated": True,
+                "scenario": sim["scenario"],
+                "observations": {"timestamp_utc": sim["timestamp_utc"], "data_source": "simulation", "sensors": sim["sensors"]},
+                "rain_risk": {"p_rain_3h": sim["p_rain_3h"], "p_rain_24h": sim["p_rain_24h"]},
+                "irrigation": {
+                    "et0_today_mm": sim["et0_today_mm"],
+                    "water_balance_mm": sim["water_balance_mm"],
+                    "irrigation_required": sim["irrigation_required"],
+                    "irrigation_action": sim["irrigation_action"],
+                },
+                "advisories": sim["advisories"],
+            },
+        },
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert body["response_type"] == "agent"
+    assert "89%" in body["answer"]
+    assert "SITISHA" in body["answer"]
+    assert any(ev.get("data_source") == "simulation" for ev in body["evidence"])

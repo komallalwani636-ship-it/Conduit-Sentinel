@@ -14,6 +14,16 @@ const LINKS = [
 export function NavigationBar({ onOpenSimulator }: { onOpenSimulator?: () => void }) {
   const { state } = useApp();
   const live = state.apiAvailable;
+  const srcLabel = state.observations?.data_source || "";
+  const isDemo = !state.isSimulated && (srcLabel.toLowerCase().includes("demo") || new URLSearchParams(window.location.search).has("demo"));
+  const badgeText = state.isSimulated
+    ? "SIMULATED"
+    : !live
+      ? "OFFLINE"
+      : isDemo
+        ? "DEMO DATA"
+        : "LIVE API";
+  const dotClass = state.isSimulated ? "status-dot" : `status-dot ${live ? "live" : "offline"}`;
 
   return (
     <header
@@ -70,6 +80,7 @@ export function NavigationBar({ onOpenSimulator }: { onOpenSimulator?: () => voi
 
         {/* Nav links — desktop */}
         <nav
+          aria-label="Primary navigation"
           className="no-scrollbar"
           style={{
             display: "flex",
@@ -110,6 +121,7 @@ export function NavigationBar({ onOpenSimulator }: { onOpenSimulator?: () => voi
           {onOpenSimulator && (
             <button
               onClick={onOpenSimulator}
+              aria-label="Open climate simulation studio"
               style={{
                 padding: "6px 14px",
                 fontSize: 12,
@@ -140,9 +152,9 @@ export function NavigationBar({ onOpenSimulator }: { onOpenSimulator?: () => voi
               borderRadius: 6,
             }}
           >
-            <div className={`status-dot ${live ? "live" : "offline"}`} />
-            <span style={{ fontSize: 10, color: "#6e6e73", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
-              {live ? "TELEMETRY LIVE" : "OFFLINE"}
+            <div className={dotClass} style={state.isSimulated ? { background: "#b25e02" } : undefined} />
+            <span style={{ fontSize: 10, color: "#424245", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em" }}>
+              {badgeText}
             </span>
           </div>
         </div>

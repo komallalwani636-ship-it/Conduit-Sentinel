@@ -148,6 +148,14 @@ export function LiveStation() {
   const rainPct3h = rain?.p_rain_3h != null ? Math.round(rain.p_rain_3h * 100) : 8;
   const rainPct24h = rain?.p_rain_24h != null ? Math.round(rain.p_rain_24h * 100) : 15;
 
+  const gaugeDelta = Math.abs(rg1Val - rg2Val);
+  const gaugeOk = (sensors.rain_gauge_1_mm?.qc_flag || "OK") === "OK" && (sensors.rain_gauge_2_mm?.qc_flag || "OK") === "OK" && gaugeDelta <= 2.0;
+  const sourceBadgeText = state.isSimulated
+    ? `SIMULATED (${state.simulatedScenario || "Scenario"})`
+    : state.observations?.data_source
+      ? `SOURCE: ${state.observations.data_source}`
+      : "DEMO CLIMATOLOGY";
+
   const okSensorsCount = Object.keys(SENSORS).filter(
     (k) => (sensors[k]?.qc_flag || "OK") === "OK"
   ).length;
@@ -231,9 +239,9 @@ export function LiveStation() {
               border: "1px solid rgba(0, 0, 0, 0.08)",
             }}
           >
-            <div className="status-dot live" />
+            <div className={`status-dot ${state.isSimulated ? "" : "live"}`} style={state.isSimulated ? { background: "#b25e02" } : undefined} />
             <span style={{ fontSize: 11, color: "#1d1d1f", fontWeight: 600, letterSpacing: "0.02em" }}>
-              TELEMETRY SYNCHRONIZED: {formatEat(ts)}
+              {sourceBadgeText} · {formatEat(ts)}
             </span>
           </div>
         </div>
@@ -448,11 +456,11 @@ export function LiveStation() {
             />
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: "#1d1d1f" }}>Juja Smallholder Advisory</span>
-                <span style={{ fontSize: 11, color: "#b25e02", fontWeight: 700 }}>Rating 4.9</span>
+                <span style={{ fontSize: 13, fontWeight: 600, color: "#1d1d1f" }}>Juja Catchment Scope</span>
+                <span style={{ fontSize: 11, color: "#005bb5", fontWeight: 700 }}>Decision Support</span>
               </div>
-              <p style={{ fontSize: 12, color: "#86868b", margin: 0 }}>
-                1,200+ maize & coffee farmers protected
+              <p style={{ fontSize: 12, color: "#515154", margin: 0 }}>
+                Point-station advisory model for maize, beans & coffee zones
               </p>
             </div>
           </div>
@@ -586,8 +594,10 @@ export function LiveStation() {
           </div>
 
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 12, borderTop: "1px solid rgba(0, 0, 0, 0.06)" }}>
-            <span style={{ fontSize: 12, color: "#86868b" }}>Automated QC Cross-Check</span>
-            <span style={{ fontSize: 12, fontWeight: 600, color: "#248a3d" }}>Verified OK</span>
+            <span style={{ fontSize: 12, color: "#515154" }}>Automated QC Cross-Check</span>
+            <span style={{ fontSize: 12, fontWeight: 700, color: gaugeOk ? "#248a3d" : "#d70015" }}>
+              {gaugeOk ? "Verified OK" : "CROSS_FAIL"}
+            </span>
           </div>
         </div>
       </div>
@@ -724,8 +734,8 @@ export function LiveStation() {
               </div>
               <div>
                 <span className="apple-subhead">QC Differential</span>
-                <p style={{ fontSize: 18, fontWeight: 700, margin: "2px 0 0 0", color: "#248a3d" }}>
-                  Δ {Math.abs((rg1Val > 0 ? rg1Val : 1.6) - (rg2Val > 0 ? rg2Val : 1.5)).toFixed(1)} mm (Clean)
+                <p style={{ fontSize: 18, fontWeight: 700, margin: "2px 0 0 0", color: gaugeOk ? "#248a3d" : "#d70015" }}>
+                  Δ {gaugeDelta.toFixed(1)} mm ({gaugeOk ? "OK" : "CROSS_FAIL"})
                 </p>
               </div>
             </>

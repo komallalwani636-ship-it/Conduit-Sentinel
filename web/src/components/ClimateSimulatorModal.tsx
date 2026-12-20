@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useNavigate } from "react-router-dom";
 import { API_URL } from "../api";
 import { useApp } from "../context/AppContext";
 
@@ -58,18 +59,29 @@ const PRESETS = [
 
 export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModalProps) {
   const { applySimulation, resetSimulation, state } = useApp();
+  const navigate = useNavigate();
   const [selectedPreset, setSelectedPreset] = useState("storm");
-  const [temp, setTemp] = useState(24);
-  const [rh, setRh] = useState(70);
-  const [solar, setSolar] = useState(500);
-  const [wind, setWind] = useState(2.5);
-  const [rain1, setRain1] = useState(0);
-  const [rain2, setRain2] = useState(0);
-  const [crop, setCrop] = useState("maize");
-  const [stage, setStage] = useState("mid");
+  const [temp, setTemp] = useState(18.5);
+  const [rh, setRh] = useState(94);
+  const [solar, setSolar] = useState(95);
+  const [wind, setWind] = useState(9.2);
+  const [rain1, setRain1] = useState(18.5);
+  const [rain2, setRain2] = useState(18.2);
+  const [crop] = useState("maize");
+  const [stage] = useState("mid");
 
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [simResult, setSimResult] = useState<any>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [isOpen, onClose]);
 
   const handlePresetSelect = (presetId: string) => {
     setSelectedPreset(presetId);
@@ -113,12 +125,14 @@ export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModal
 
   const runSimulation = async () => {
     setLoading(true);
+    setError(null);
     try {
       const payload = {
-        temp_sht_c: temp,
-        humidity_sht_pct: rh,
-        si1145_visible: Math.round(solar * (65535 / 800)),
-        wind_speed_ms: wind,
+        scenario: selectedPreset,
+        temp_c: temp,
+        rh_pct: rh,
+        solar_wm2: solar,
+        wind_ms: wind,
         rain_gauge_1_mm: rain1,
         rain_gauge_2_mm: rain2,
         crop,
@@ -132,42 +146,14 @@ export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModal
       });
 
       if (!res.ok) {
-        throw new Error(`Simulation failed: ${res.statusText}`);
+        throw new Error(`Simulation failed (${res.status}): ${res.statusText}`);
       }
 
       const data = await res.json();
       setSimResult(data);
-
-      applySimulation(
-        {
-          timestamp_utc: new Date().toISOString(),
-          sensors: {
-            temp_sht_c: { value: temp, qc_flag: "OK" },
-            humidity_sht_pct: { value: rh, qc_flag: "OK" },
-            si1145_visible: { value: payload.si1145_visible, qc_flag: "OK" },
-            wind_speed_ms: { value: wind, qc_flag: "OK" },
-            wind_direction_deg: { value: 145, qc_flag: "OK" },
-            rain_gauge_1_mm: { value: rain1, qc_flag: Math.abs(rain1 - rain2) > 2.0 && (rain1 > 0 || rain2 > 0) ? "CROSS_FAIL" : "OK" },
-            rain_gauge_2_mm: { value: rain2, qc_flag: Math.abs(rain1 - rain2) > 2.0 && (rain1 > 0 || rain2 > 0) ? "CROSS_FAIL" : "OK" },
-            pressure_hpa: { value: 1012.0, qc_flag: "OK" },
-            wbgt_c: { value: data.wbgt_c ?? 22.0, qc_flag: "OK" },
-          },
-          station_id: "CONDUIT_JUJA_SIM",
-        },
-        data.rain_risk ?? { p_rain_3h: data.p_rain_3h, p_rain_24h: data.p_rain_24h, risk_level_3h: data.p_rain_3h > 0.6 ? "warning" : "info" },
-        data.irrigation ?? {
-          crop,
-          stage,
-          irrigation_required: data.irrigation_required,
-          irrigation_action: data.irrigation_action,
-          et0_today_mm: data.et0_today_mm,
-          water_balance_mm: data.water_balance_mm,
-        },
-        data.advisories ?? [],
-        selectedPreset.toUpperCase()
-      );
-    } catch (err) {
-      console.error(err);
+      applySimulation(data);
+    } catch (err: any) {
+      setError(err?.message || "Could not reach backend /simulate endpoint.");
     } finally {
       setLoading(false);
     }
@@ -221,6 +207,7 @@ export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModal
             </div>
             <button
               onClick={onClose}
+              aria-label="Close simulation studio"
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-black/10 bg-black/5 text-sm font-semibold text-slate-600 transition hover:bg-black/10 hover:text-slate-900"
             >
               ✕
@@ -297,10 +284,11 @@ export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModal
               {/* Temperature */}
               <div>
                 <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-slate-600">Air Temperature</span>
+                  <label htmlFor="sim-temp" className="text-slate-600">Air Temperature</label>
                   <span className="text-amber-700 font-bold">{temp.toFixed(1)} °C</span>
                 </div>
                 <input
+                  id="sim-temp"
                   type="range"
                   min="-5"
                   max="48"
@@ -314,10 +302,11 @@ export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModal
               {/* Relative Humidity */}
               <div>
                 <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-slate-600">Relative Humidity</span>
+                  <label htmlFor="sim-rh" className="text-slate-600">Relative Humidity</label>
                   <span className="text-sky-700 font-bold">{rh.toFixed(0)} %</span>
                 </div>
                 <input
+                  id="sim-rh"
                   type="range"
                   min="10"
                   max="100"
@@ -331,10 +320,11 @@ export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModal
               {/* Solar Radiation */}
               <div>
                 <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-slate-600">Solar Radiation</span>
+                  <label htmlFor="sim-solar" className="text-slate-600">Solar Radiation</label>
                   <span className="text-amber-700 font-bold">{solar} W/m²</span>
                 </div>
                 <input
+                  id="sim-solar"
                   type="range"
                   min="0"
                   max="1200"
@@ -348,10 +338,11 @@ export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModal
               {/* Wind Speed */}
               <div>
                 <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-slate-600">Wind Speed</span>
+                  <label htmlFor="sim-wind" className="text-slate-600">Wind Speed</label>
                   <span className="text-teal-700 font-bold">{wind.toFixed(1)} m/s</span>
                 </div>
                 <input
+                  id="sim-wind"
                   type="range"
                   min="0"
                   max="25"
@@ -365,10 +356,11 @@ export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModal
               {/* Rain Gauge 1 */}
               <div>
                 <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-slate-600">Rain Gauge 1</span>
+                  <label htmlFor="sim-rg1" className="text-slate-600">Rain Gauge 1</label>
                   <span className="text-emerald-700 font-bold">{rain1.toFixed(1)} mm</span>
                 </div>
                 <input
+                  id="sim-rg1"
                   type="range"
                   min="0"
                   max="50"
@@ -382,10 +374,11 @@ export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModal
               {/* Rain Gauge 2 */}
               <div>
                 <div className="flex justify-between text-xs font-semibold">
-                  <span className="text-slate-600">Rain Gauge 2 (Cross-Check)</span>
+                  <label htmlFor="sim-rg2" className="text-slate-600">Rain Gauge 2 (Cross-Check)</label>
                   <span className="text-emerald-700 font-bold">{rain2.toFixed(1)} mm</span>
                 </div>
                 <input
+                  id="sim-rg2"
                   type="range"
                   min="0"
                   max="50"
@@ -415,6 +408,12 @@ export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModal
               {loading ? "Computing Models..." : "Execute & Apply to Dashboard"}
             </button>
           </div>
+
+          {error && (
+            <div role="alert" className="mt-4 rounded-xl border border-red-500/25 bg-red-500/10 px-4 py-2.5 text-xs font-semibold text-red-700">
+              {error}
+            </div>
+          )}
 
           {/* Live Diagnostic Breakdown */}
           {simResult && (
@@ -476,6 +475,22 @@ export function ClimateSimulatorModal({ isOpen, onClose }: ClimateSimulatorModal
                     </div>
                   ))}
                 </div>
+              </div>
+
+              {/* Next-step hero flow CTAs */}
+              <div className="mt-4 flex flex-wrap gap-2">
+                <button
+                  onClick={() => { onClose(); navigate("/ask"); }}
+                  className="rounded-lg bg-[#1d1d1f] px-4 py-2 text-xs font-semibold text-white transition hover:bg-black"
+                >
+                  Ask Sentinel to Explain This Scenario →
+                </button>
+                <button
+                  onClick={() => { onClose(); navigate("/dispatch"); }}
+                  className="rounded-lg border border-emerald-600/30 bg-white px-4 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-50"
+                >
+                  Preview Kiswahili USSD (*384*96#) →
+                </button>
               </div>
             </motion.div>
           )}

@@ -114,7 +114,21 @@ async def security_middleware(request: Request, call_next):
     return response
 
 
-def _explainer() -> LLMExplainer:
+def _explainer(simulation_context: dict | None = None) -> LLMExplainer:
+    if simulation_context and simulation_context.get("simulated"):
+        sim_obs = simulation_context.get("observations") or {}
+        sim_rain = simulation_context.get("rain_risk") or {}
+        sim_irr = simulation_context.get("irrigation") or {}
+        sim_adv = simulation_context.get("advisories") or []
+        return LLMExplainer(
+            {
+                "get_observations_latest": lambda: sim_obs,
+                "get_rain_risk": lambda: sim_rain,
+                "get_irrigation": lambda: sim_irr,
+                "get_advisories": lambda: sim_adv,
+                "get_forecast": store.forecast,
+            }
+        )
     return LLMExplainer(
         {
             "get_observations_latest": store.latest_observations,
@@ -244,7 +258,7 @@ def assistant(body: AssistantRequest):
             status_code=422,
             content={"error": "invalid_question", "detail": "Question must not be empty or whitespace"},
         )
-    result = _explainer().explain(question)
+    result = _explainer(body.simulation_context).explain(question)
     return {
         "answer": result.answer,
         "response_type": result.response_type,

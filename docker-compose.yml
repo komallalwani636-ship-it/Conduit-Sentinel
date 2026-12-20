@@ -1,10 +1,11 @@
 # Conduit Sentinel — full-stack compose
 # Starts API (port 8000) and frontend dev server (port 5173).
-# Secrets are read from .env at the repo root; copy .env.example → .env first.
+# Works out of the box on a fresh clone with ZERO API keys (runs demo mode + offline rule engine).
+# Optional: copy .env.example -> .env and web/.env.example -> web/.env to add keys.
 #
 #   docker compose up --build
-#   Open http://localhost:5173  (dashboard)
-#        http://localhost:8000/docs  (API)
+#   Open http://localhost:5173/?demo=1  (dashboard)
+#        http://localhost:8000/docs     (API)
 
 services:
   api:
@@ -14,7 +15,10 @@ services:
     ports:
       - "8000:8000"
     env_file:
-      - .env
+      - path: .env
+        required: false
+    environment:
+      - FRONTEND_ORIGIN=http://localhost:5173,http://127.0.0.1:5173
     volumes:
       - ./data:/app/data
     restart: unless-stopped
@@ -26,7 +30,8 @@ services:
     ports:
       - "5173:5173"
     env_file:
-      - ./web/.env
+      - path: ./web/.env
+        required: false
     environment:
       - VITE_API_URL=http://localhost:8000
     depends_on:

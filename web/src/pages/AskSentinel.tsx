@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { API_URL } from "../api";
+import { useApp } from "../context/AppContext";
 
 const SUGGESTIONS = [
   "Should I irrigate my maize today?",
@@ -52,6 +53,7 @@ function Dots() {
 }
 
 export function AskSentinel() {
+  const { state } = useApp();
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(false);
@@ -74,10 +76,21 @@ export function AskSentinel() {
     setMessages((m) => [...m, { role: "assistant", text: "", loading: true }]);
 
     try {
+      const reqBody: Record<string, any> = { question: q };
+      if (state.isSimulated) {
+        reqBody.simulation_context = {
+          simulated: true,
+          scenario: state.simulatedScenario,
+          observations: state.observations,
+          rain_risk: state.rainRisk,
+          irrigation: state.irrigation,
+          advisories: state.advisories,
+        };
+      }
       const response = await fetch(`${API_URL}/assistant`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: q }),
+        body: JSON.stringify(reqBody),
       });
       if (!response.ok) {
         throw new Error(`Server error: ${response.status}`);
@@ -399,6 +412,7 @@ export function AskSentinel() {
       <form onSubmit={onSubmit} style={{ display: "flex", gap: 10, alignItems: "center" }}>
         <input
           className="input"
+          aria-label="Ask Sentinel a farming or weather question"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="Ask about current conditions, rain risk, irrigation, or Swahili advice…"
