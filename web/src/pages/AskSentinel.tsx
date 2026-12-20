@@ -282,6 +282,26 @@ export function AskSentinel() {
                   Sentinel Agro-Engine · Telemetry Grounded
                 </p>
               )}
+              {msg.evidence?.some((ev) => ev.data_source === "simulation") && (
+                <p
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.06em",
+                    color: "#92400e",
+                    background: "rgba(255, 159, 10, 0.16)",
+                    border: "1px solid rgba(255, 159, 10, 0.35)",
+                    padding: "2px 8px",
+                    borderRadius: 4,
+                    display: "inline-block",
+                    marginBottom: 8,
+                    marginLeft: 6,
+                  }}
+                >
+                  Simulated scenario
+                </p>
+              )}
               {msg.response_type === "llm" && (
                 <p
                   style={{
