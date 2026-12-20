@@ -171,7 +171,7 @@ export function MapView() {
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
 
   // Extract live station observations
-  const obs = state.latest?.sensors || {};
+  const obs = state.observations?.sensors || {};
   const temp = obs.temp_sht_c?.value ?? 22.4;
   const rh = obs.humidity_sht_pct?.value ?? 68;
   const wind = obs.wind_speed_ms?.value ?? 2.1;

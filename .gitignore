@@ -44,6 +44,8 @@ mlruns/
 node_modules/
 web/dist/
 web/.env
+web/npm_ci.log
+npm_ci.log
 
 # ─────────────────────────────────────────────────────────────────────────────
 # IDE
