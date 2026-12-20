@@ -243,6 +243,7 @@ def build_evidence_summary(payloads: dict[str, Any]) -> list[dict[str, Any]]:
             "values": {
                 "count": len(adv),
                 "types": sorted({a.get("type", "") for a in adv if isinstance(a, dict)}),
+                "severities": sorted({a.get("severity", "") for a in adv if isinstance(a, dict)}),
             },
         })
     return evidence

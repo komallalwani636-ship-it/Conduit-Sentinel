@@ -205,6 +205,16 @@ export function FarmerDispatch() {
                   <p style={{ margin: 0 }}>• Joto: {temp.toFixed(1)} C | Unyevu: {rh.toFixed(0)}%</p>
                   <p style={{ margin: 0 }}>• Hatari ya Mvua (3h): {p3.toFixed(0)}%</p>
                   <p style={{ margin: 0 }}>• Hatari ya Mvua (24h): {p24.toFixed(0)}%</p>
+                  {p3 >= 50 && (
+                    <p style={{ margin: "4px 0 0 0", color: "#feb2b2" }}>
+                      {ussd.lang === "sw" ? "ONYO: Hatari kubwa ya mvua — sitisha kupulizia dawa." : "WARNING: High 3h rain risk — delay spraying/drying."}
+                    </p>
+                  )}
+                  {p3 >= 30 && p3 < 50 && (
+                    <p style={{ margin: "4px 0 0 0", color: "#fbd38d" }}>
+                      {ussd.lang === "sw" ? "UANGALIZI (Watch): Dalili za mvua zinaongezeka." : "WATCH: Rising 3h rain risk — monitor skies."}
+                    </p>
+                  )}
                   <p style={{ margin: "8px 0 0 0", color: "#9ae6b4" }}>0. Rudi Nyuma (Back)</p>
                 </div>
               )}

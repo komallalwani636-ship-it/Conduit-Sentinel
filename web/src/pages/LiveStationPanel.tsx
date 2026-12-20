@@ -50,9 +50,9 @@ export function LiveStationPanel() {
   const rainPct24h = rain?.p_rain_24h != null ? `${Math.round(rain.p_rain_24h * 100)}%` : "—";
   const rainColor3h =
     rain?.p_rain_3h != null
-      ? rain.p_rain_3h > 0.7
+      ? rain.p_rain_3h >= 0.5
         ? "#ef4444"
-        : rain.p_rain_3h > 0.4
+        : rain.p_rain_3h >= 0.3
         ? "#fbbf24"
         : "#34d399"
       : "#94a3b8";

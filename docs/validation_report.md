@@ -37,11 +37,11 @@ python scripts/evaluate_rain_risk.py
 | `p >= 0.50` | 0.6680 | 0.1583 | 259 | 0.4853 | 0.2113 | 9/172 (5.2%) | 2.22 |
 | `p >= 0.70` | 0.8333 | 0.0091 | 12 | 0.5277 | 0.1482 | 0/172 (0.0%) | n/a |
 
-**Alert-threshold trade-off:** Lowering the alert threshold (e.g., from `0.50` to `0.30`) increases recall and catches more rain-event onsets ahead of time, but triggers substantially more false-positive alerts (lower precision) and risks farmer alert fatigue; raising it to `0.70` prioritizes high precision at the cost of missing most sudden cold-start convective onsets.
+**Alert-threshold trade-off:** Lowering the alert threshold (e.g., from `0.50` to `0.30`) increases recall and catches more rain-event onsets ahead of time, but triggers substantially more false-positive alerts (lower precision) and risks farmer alert fatigue; raising it to `0.70` misses cold-start convective onsets (0/172). Based on this sweep, `DecisionEngine` now uses `p_rain_3h >= 0.50` for `warning`, `p_rain_3h >= 0.30` for `watch`, and `p_rain_3h < 0.30` with `p_rain_24h > 0.50` for `info`. **Note:** these thresholds were tuned on ERA5 `historical_surrogate` data and must be re-validated on live Conduit gauge data.
 
 ## 24-Hour Advisory Dependence
 
-In `src/decision/rules.py` (lines 81–98), the 24-hour `rain_risk` **`info`** advisory **does depend on M1's `p_rain_24h` output** (`elif p24 > 0.50 and p3 <= 0.70`), whereas the higher-severity **`warning`** advisory depends on `p_rain_3h > 0.70`. Because rolling persistence still outperforms the current GBDT on 24h PR-AUC on this reanalysis surrogate, adding real-time NWP precipitation probability (`om_precip_prob`) is a priority before treating 24h model rankings as operationally reliable.
+In `src/decision/rules.py`, the 24-hour `rain_risk` **`info`** advisory **does depend on M1's `p_rain_24h` output** (`elif p24 > 0.50 and p3 < 0.30`), whereas the higher-severity **`warning`** (`>= 0.50`) and **`watch`** (`>= 0.30`) advisories depend on `p_rain_3h`. Because rolling persistence still outperforms the current GBDT on 24h PR-AUC on this reanalysis surrogate, adding real-time NWP precipitation probability (`om_precip_prob`) is a priority before treating 24h model rankings as operationally reliable.
 
 ## 3-Hour Event Onset Detection & Lead Time
 
@@ -49,10 +49,10 @@ Distinct rain event onsets (`precipitation ≥ 1.0 mm/h` preceded by a dry hour,
 
 | Model & Alert Threshold | Events | Hits | Misses | Hit Rate | Mean Lead Time (h) |
 |---|---:|---:|---:|---:|---:|
-| GBDT (`p ≥ 0.50`) | 172 | 9 | 163 | 5.2% | 2.22 |
-| Persistence (`p ≥ 0.50`) | 172 | 9 | 163 | 5.2% | 2.56 |
-| GBDT (`p ≥ 0.70`, warning rule) | 172 | 0 | 172 | 0.0% | n/a |
-| Persistence (`p ≥ 0.70`, warning rule) | 172 | 5 | 167 | 2.9% | 2.6 |
+| GBDT (`p ≥ 0.50`, warning rule) | 172 | 9 | 163 | 5.2% | 2.22 |
+| Persistence (`p ≥ 0.50`, warning rule) | 172 | 9 | 163 | 5.2% | 2.56 |
+| GBDT (`p ≥ 0.70`, legacy threshold) | 172 | 0 | 172 | 0.0% | n/a |
+| Persistence (`p ≥ 0.70`, legacy threshold) | 172 | 5 | 167 | 2.9% | 2.6 |
 
 ## Per-Fold Breakdown — 3-Hour Horizon
 
@@ -77,5 +77,5 @@ Distinct rain event onsets (`precipitation ≥ 1.0 mm/h` preceded by a dry hour,
 ## Honest Interpretation & Limitations
 
 1. **Modest / realistic performance:** Reanalysis ERA5 data smooths convective micro-storms around Juja (~9–11 km grid cell), so single-point station predictability differs from reanalysis.
-2. **Cold-start warning recall:** At the strict `0.70` warning threshold, high-precision alerts miss many sudden convective onsets starting from dry hours; combining station features with real-time NWP probability (`om_precip_prob`) and barometric radar/nowcasting is an important next step.
+2. **Cold-start warning recall:** Even at the `0.50` warning threshold (9/172 onsets) and `0.30` watch threshold (44/172 onsets), sudden convective onsets starting from dry hours remain challenging; combining station features with real-time NWP probability (`om_precip_prob`) and barometric radar/nowcasting is an important next step.
 3. **Not yet live-station validated:** These numbers quantify the `RainRiskModel` architecture on a reproducible public surrogate. Re-run this exact pipeline once multi-season live Conduit@Empathy station Parquet logs are available.

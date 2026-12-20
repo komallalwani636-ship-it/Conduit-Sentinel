@@ -58,7 +58,7 @@ Conduit Sentinel pairs **physics-first agronomy** with **transparent AI explanat
 
 1. **Flag, never silently drop (QC):** Dual tipping-bucket rain gauges (`rain_gauge_1_mm`, `rain_gauge_2_mm`) and redundant temperature sensors are cross-checked. Divergences > `2.0 mm` (rain) or > `5.0 °C` (temp) emit `CROSS_FAIL` flags instead of corrupting downstream advice.
 2. **Physical calculations before ML:** FAO-56 Penman-Monteith ET₀, crop-coefficient (`Kc`) water balance, and WBGT heat classification run directly on QC-flagged observations.
-3. **Structured, auditable decisions:** `DecisionEngine` maps model outputs to advisories (`rain_risk`, `irrigation`, `heat_stress`) with explicit thresholds (`p_rain_3h > 0.70`, `p_rain_24h > 0.50`, soil deficit `< -20 mm`), validity windows in EAT (`Africa/Nairobi`), and `evidence` payloads.
+3. **Structured, auditable decisions:** `DecisionEngine` maps model outputs to advisories (`rain_risk`, `irrigation`, `heat_stress`) with explicit thresholds (`p_rain_3h >= 0.50` warning, `p_rain_3h >= 0.30` watch, `p_rain_3h < 0.30` and `p_rain_24h > 0.50` info, soil deficit `< -20 mm`; rain thresholds tuned on ERA5 surrogate data and require re-validation on Conduit gauge data), validity windows in EAT (`Africa/Nairobi`), and `evidence` payloads.
 4. **Accessible delivery:** A web dashboard for agronomists/extension officers, Telegram warning alerts, Kiswahili/English **Ask Sentinel** explanations, browser speech readout, and a **simulated** 2G USSD/SMS interface demonstrating the planned last-mile experience.
 
 ---

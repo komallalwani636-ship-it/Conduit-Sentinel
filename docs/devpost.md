@@ -23,7 +23,7 @@ Conduit Sentinel turns JKUAT Conduit@Empathy weather station telemetry (`-1.0982
    - **WBGT Heat-Stress Classifier** (`Low`, `Moderate`, `High`, `Extreme`).
    - **M1 Rain-Risk Model** (monotone-constrained gradient-boosted classifier with rolling persistence fallback).
    - **M2 Anomaly & Fault Scoring** + **M3 Solar Calibration** support.
-3. **Structured Decision Engine (`src/decision/rules.py`):** Emits advisories in EAT (`Africa/Nairobi`) with explicit thresholds (`p_rain_3h > 0.70`, `p_rain_24h > 0.50`, soil deficit `< -20 mm`) and attached `evidence` objects.
+3. **Structured Decision Engine (`src/decision/rules.py`):** Emits advisories in EAT (`Africa/Nairobi`) with explicit thresholds (`p_rain_3h >= 0.50` warning, `p_rain_3h >= 0.30` watch, `p_rain_3h < 0.30` & `p_rain_24h > 0.50` info, soil deficit `< -20 mm`) and attached `evidence` objects. *(Rain thresholds were tuned on ERA5 surrogate data and must be re-validated on Conduit gauge data.)*
 4. **Grounded Bilingual AI ("Ask Sentinel"):** Tool-grounded English/Kiswahili assistant with numeric grounding verification, out-of-scope refusal, conservative pesticide safety wording, a **"Why this advice"** evidence panel, and a deterministic rule-based offline engine.
 5. **Interactive Simulation Studio & Last-Mile Preview:** Trigger `storm`, `heatwave`, `drought`, `sensor_fault`, or `normal` scenarios (loaded from `config/scenarios.json`, labelled `simulated: true`), watch QC flags and advisories update immediately, ask Ask Sentinel to explain the active scenario, and preview the matching bilingual advisory in the **in-browser** `*384*96#` USSD/SMS simulator with speech readout.
 
@@ -40,7 +40,7 @@ Conduit Sentinel turns JKUAT Conduit@Empathy weather station telemetry (`-1.0982
 - **Security & Robustness:** Strict `FRONTEND_ORIGIN` CORS allowlist (no wildcard with credentials), server-side env API keys only (browser `api_key` path removed), per-IP rate limiting (`429` + `Retry-After`), Pydantic input validation, and externalized `config/scenarios.json`.
 - **Tests:** **121 pytest tests passing** (unit, property-based Hypothesis tests, API, security, dual-gauge QC, numeric grounding, and Kiswahili templates).
 - **Walk-forward ML evaluation** (`docs/validation_report.md`, reproduced with `LightGBM 4.3.0` on 17,520 hourly Open-Meteo ERA5 `historical_surrogate` rows for JKUAT—explicitly NOT live Conduit telemetry):
-  - **3h rain risk** (`>= 1.0 mm`, pos rate `7.51%`): LightGBM PR-AUC **0.4127** vs persistence **0.3147**; Brier **0.0544** vs **0.0638**. *(Cold-start onset hits at `p >= 0.50`: **9/172** events, mean lead time **2.22 h**; at `p >= 0.30`: **44/172**, mean **2.05 h**; at `p >= 0.70`: **0/172**.)*
+  - **3h rain risk** (`>= 1.0 mm`, pos rate `7.51%`): LightGBM PR-AUC **0.4127** vs persistence **0.3147**; Brier **0.0544** vs **0.0638**. *(Cold-start onset hits at `p >= 0.50` warning: **9/172** events, mean lead time **2.22 h**; at `p >= 0.30` watch: **44/172**, mean **2.05 h**; at `p >= 0.70`: **0/172**.)*
   - **24h rain risk** (`>= 10.0 mm`, pos rate `7.08%`): LightGBM PR-AUC **0.2603** vs persistence **0.3494**; Brier **0.0590** vs **0.0697**. *(Honest finding: persistence still ranks better at 24h without NWP probability inputs; `src/decision/rules.py` uses `p_rain_24h` for the 24h `info` advisory.)*
 
 ### Real World Impact (20%)

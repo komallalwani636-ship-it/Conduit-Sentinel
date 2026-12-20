@@ -60,7 +60,7 @@ class DecisionEngine:
         else:
             obs_iso = str(obs_ts)
 
-        if p3 > 0.70:
+        if p3 >= 0.50:
             advisories.append(
                 self._advisory(
                     "rain_risk",
@@ -68,17 +68,35 @@ class DecisionEngine:
                     ts,
                     ts + timedelta(hours=3),
                     "Delay spraying or harvest drying operations",
-                    "Rain probability exceeds 70% for next 3 hours",
+                    "Rain probability meets or exceeds 50% for next 3 hours",
                     {
                         "p_rain_3h": model_outputs.get("p_rain_3h", p3),
                         "p_rain_24h": model_outputs.get("p_rain_24h", p24),
-                        "threshold_3h": 0.70,
+                        "threshold_3h": 0.50,
                         "observation_timestamp_utc": obs_iso,
                         "qc_flags": qc_flags,
                     },
                 )
             )
-        elif p24 > 0.50 and p3 <= 0.70:
+        elif p3 >= 0.30:
+            advisories.append(
+                self._advisory(
+                    "rain_risk",
+                    "watch",
+                    ts,
+                    ts + timedelta(hours=3),
+                    "Monitor skies closely — hold off on spraying or drying sensitive crops if clouds build",
+                    "Rain probability meets or exceeds 30% for next 3 hours (onset watch)",
+                    {
+                        "p_rain_3h": model_outputs.get("p_rain_3h", p3),
+                        "p_rain_24h": model_outputs.get("p_rain_24h", p24),
+                        "threshold_3h_watch": 0.30,
+                        "observation_timestamp_utc": obs_iso,
+                        "qc_flags": qc_flags,
+                    },
+                )
+            )
+        elif p24 > 0.50 and p3 < 0.30:
             advisories.append(
                 self._advisory(
                     "rain_risk",

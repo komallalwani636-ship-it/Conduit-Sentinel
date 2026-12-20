@@ -18,9 +18,26 @@ def test_rain_warning_rule():
 
 
 def test_rain_info_rule():
-    adv = DecisionEngine().evaluate({"p_rain_3h": 0.4, "p_rain_24h": 0.6, "water_balance": 0})
+    adv = DecisionEngine().evaluate({"p_rain_3h": 0.29, "p_rain_24h": 0.6, "water_balance": 0})
     rain = [a for a in adv if a.type == "rain_risk"][0]
     assert rain.severity == "info"
+
+
+def test_rain_tier_boundaries():
+    engine = DecisionEngine()
+    # 0.29 with low 24h -> no rain advisory; with high 24h -> info
+    assert [a for a in engine.evaluate({"p_rain_3h": 0.29, "p_rain_24h": 0.50, "water_balance": 0}) if a.type == "rain_risk"] == []
+    r_info = [a for a in engine.evaluate({"p_rain_3h": 0.29, "p_rain_24h": 0.51, "water_balance": 0}) if a.type == "rain_risk"]
+    assert len(r_info) == 1 and r_info[0].severity == "info"
+
+    # 0.30 and 0.49 -> watch (even if p24 > 0.50, watch takes precedence over info)
+    for p3 in (0.30, 0.49):
+        r_watch = [a for a in engine.evaluate({"p_rain_3h": p3, "p_rain_24h": 0.80, "water_balance": 0}) if a.type == "rain_risk"]
+        assert len(r_watch) == 1 and r_watch[0].severity == "watch"
+
+    # 0.50 -> warning
+    r_warn = [a for a in engine.evaluate({"p_rain_3h": 0.50, "p_rain_24h": 0.10, "water_balance": 0}) if a.type == "rain_risk"]
+    assert len(r_warn) == 1 and r_warn[0].severity == "warning"
 
 
 def test_irrigation_and_heat():
@@ -54,7 +71,7 @@ def test_threshold_completeness(p3, water, wbgt):
 @settings(max_examples=30)
 def test_evidence_integrity(p3):
     # Feature: conduit-sentinel, Property 23
-    outputs = {"p_rain_3h": p3, "p_rain_24h": 0.8 if p3 <= 0.7 else 0.2, "water_balance": 0}
+    outputs = {"p_rain_3h": p3, "p_rain_24h": 0.8 if p3 < 0.30 else 0.2, "water_balance": 0}
     for adv in DecisionEngine().evaluate(outputs):
         if "p_rain_3h" in adv.evidence:
             assert adv.evidence["p_rain_3h"] == p3
