@@ -1,0 +1,39 @@
+1
+00:00:00,000 --> 00:00:15,000
+Every morning at dawn, a smallholder farmer in Juja, Kenya has to make three expensive decisions:
+should I irrigate today, is it safe to spray pesticides, and is it too hot for field workers?
+
+2
+00:00:15,000 --> 00:00:30,000
+Regional forecasts miss localized storms. Conduit Sentinel turns JKUAT weather telemetry into clear farm decisions—offline, with zero API keys.
+Here we label our source honestly: DEMO DATA mode, serving a deterministic persistence baseline with dual rain-gauge QC.
+
+3
+00:00:30,000 --> 00:00:50,000
+Now let's test a severe weather event in Simulation Studio. Note that these scenarios are simulated—tagged simulated: true, never live readings.
+Selecting Torrential Downpour jumps 3-hour rain risk to 89% and wind to 9.2 m/s.
+
+4
+00:00:50,000 --> 00:01:15,000
+Our Decision Engine fires a rain-risk warning: delay spraying and harvest drying.
+Switching to QC Cross-Fail Anomaly shows dual rain gauges diverging by 12.5 mm, raising CROSS_FAIL instead of silently dropping data.
+
+5
+00:01:15,000 --> 00:01:38,000
+On Ask Sentinel, we ask in Kiswahili: "Je, inafaa kupulizia dawa za mimea leo?"
+Notice the Simulated scenario badge and conservative advice: SITISHA—hold spraying—citing 89% rain risk, 9.2 m/s wind, product label, and PPE.
+
+6
+00:01:38,000 --> 00:02:00,000
+Every cloud LLM response passes a numeric grounding gate with deterministic fallback.
+Expanding "Why this advice" reveals every endpoint and simulated value used.
+
+7
+00:02:00,000 --> 00:02:35,000
+In Farmer Dispatch, our in-browser *384*96# USSD and SMS simulator shows the same Kiswahili storm warning—SITISHA—plus voice readout.
+Live Africa's Talking and Safaricom integration is on our roadmap.
+
+8
+00:02:35,000 --> 00:03:15,000
+Finally, we evaluate honestly: on 17,520 hours of ERA5 historical surrogate data, 3h LightGBM achieves 0.41 PR-AUC vs 0.31 persistence, while 24h does not beat persistence.
+Our 36-prompt bilingual guardrail suite scores 100% grounding and refusal, with 123 passing tests. Thank you.

@@ -36,7 +36,19 @@
 
 ---
 
-## Screenshot Shot-List (Save to `docs/screenshots/`)
+## Shot-by-Shot Recording Checklist (3:00–3:30)
+
+Use [`docs/narration.txt`](narration.txt) as your voiceover script (~140 wpm) and [`docs/captions.srt`](captions.srt) for subtitles.
+
+- [ ] **0:00–0:30 (`/`):** Show `DEMO DATA` badge, `Model: demo mode: persistence baseline`, dual rain gauges, and 3D station rig. State the 3 farmer decisions (irrigate, spray, heat).
+- [ ] **0:30–1:15 (Simulation Studio):** Click **SIMULATE** → **Torrential Downpour** → **Execute & Apply to Dashboard**. Say out loud that scenarios are simulated (`simulated: true`). Show `89%` 3h rain risk and warning advisory. Optionally flash **QC Cross-Fail Anomaly** (`CROSS_FAIL`), then switch back to **Torrential Downpour** and click **Ask Sentinel to Explain This Scenario →**.
+- [ ] **1:15–2:00 (`/ask`):** Ask `"Je, inafaa kupulizia dawa za mimea leo?"`. Point to the **`Simulated scenario`** badge, `SITISHA` + label/PPE wording, and expand **"Why this advice (tool evidence)"**.
+- [ ] **2:00–2:35 (`/dispatch`):** Click **Key 3** on the `*384*96#` USSD simulator to show `SITISHA` in Kiswahili alongside the SMS preview (and note Africa's Talking is roadmap).
+- [ ] **2:35–3:15 (`docs/validation_report.md` & `docs/responsible_ai.md`):** Show `3h PR-AUC 0.41 vs 0.31` on ERA5 surrogate, note `24h` does not beat persistence, and highlight `100%` grounding/refusal (36 prompts) and `123` passing tests.
+
+---
+
+## Screenshot Shot-List (Save 1920x1080 PNGs to `docs/screenshots/`)
 
 1. `01-dashboard-live-station.png` — `/` showing data-source badge, 3D station rig, sensor cards, and QC indicators.
 2. `02-simulation-storm.png` — **Simulation Studio** modal after executing **Torrential Downpour** with advisories and next-step CTAs visible.

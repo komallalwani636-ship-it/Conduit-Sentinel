@@ -1,0 +1,16 @@
+# Conduit Sentinel — 3:15 Demo Narration (~140 words/minute, ~445 words total)
+
+[0:00 - 0:30] THE FARMER'S DECISION PROBLEM
+Every morning at dawn, a smallholder farmer in Juja, Kenya has to make three expensive decisions: should I irrigate today, is it safe to spray pesticides, and is it too hot for field workers? Regional forecasts cover tens of kilometers and miss localized storms. Conduit Sentinel turns JKUAT weather station telemetry into clear, auditable farm decisions—and runs completely offline with zero API keys. Here on the Live Station dashboard, we label our data source honestly: we're in DEMO DATA mode, serving a deterministic persistence baseline with full dual rain-gauge quality control.
+
+[0:30 - 1:15] STORM SIMULATION & ADVISORY ENGINE
+Now let's test a severe weather event using our Simulation Studio. Note that these scenarios are simulated—loaded from documented presets and tagged simulated: true, never presented as live station readings. I'll select Torrential Downpour and click Execute & Apply to Dashboard. Immediately, 3-hour rain probability jumps to 89%, wind hits 9.2 meters per second, and our Decision Engine fires a rain-risk warning advisory in East Africa Time: delay spraying and harvest drying. Watch what happens if I switch to QC Cross-Fail Anomaly: when the two rain gauges diverge by 12.5 millimeters, Sentinel flags CROSS_FAIL instead of silently dropping bad data. Let's switch back to the Storm scenario and ask our AI assistant to explain it.
+
+[1:15 - 2:00] ASK SENTINEL — BILINGUAL & GROUNDED WITH EVIDENCE
+On Ask Sentinel, I'll ask in Kiswahili: "Je, inafaa kupulizia dawa za mimea leo?"—is it safe to spray pesticides today? Notice the Simulated scenario badge and our deterministic agro-engine output: SITISHA—hold spraying—citing the exact 89% rain risk and 9.2 m/s wind, plus conservative safety guidance to check the product label and wear PPE. Every cloud LLM answer passes through a numeric grounding gate that falls back automatically if any number isn't in tool outputs. Expanding "Why this advice" shows every endpoint and simulated value used.
+
+[2:00 - 2:35] LAST-MILE KISWAHILI USSD & SMS SIMULATOR
+Many smallholders use 2G feature phones, not web dashboards. In Farmer Dispatch, our clearly labelled in-browser simulator previews a *384*96# USSD menu and SMS stream. Dialing 3 for Spray Safety shows the exact same storm warning in Kiswahili—SITISHA—alongside browser voice readout. Live Africa's Talking and Safaricom integration is on our roadmap.
+
+[2:35 - 3:15] HONEST EVALUATION & WHAT'S NEXT
+Finally, we evaluate honestly. On 17,520 hours of Open-Meteo ERA5 historical surrogate data for JKUAT—not Conduit station data—our 3-hour LightGBM model beats persistence with 0.41 PR-AUC versus 0.31, while 24-hour LightGBM does not yet beat persistence. Our 36-prompt bilingual guardrail suite scores 100% numeric grounding and out-of-scope refusal, and all 123 pytest tests pass. Next, we'll validate thresholds on live Conduit gauge logs and pilot Africa's Talking USSD. Thank you.
