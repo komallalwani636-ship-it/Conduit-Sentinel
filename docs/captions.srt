@@ -1,39 +1,39 @@
 1
-00:00:00,000 --> 00:00:15,000
-Every morning at dawn, a smallholder farmer in Juja, Kenya has to make three expensive decisions:
+00:00:00,000 --> 00:00:28,500
+Every morning at dawn, a smallholder farmer in Juja, Kenya faces three expensive decisions:
 should I irrigate today, is it safe to spray pesticides, and is it too hot for field workers?
 
 2
-00:00:15,000 --> 00:00:30,000
-Regional forecasts miss localized storms. Conduit Sentinel turns JKUAT weather telemetry into clear farm decisions—offline, with zero API keys.
-Here we label our source honestly: DEMO DATA mode, serving a deterministic persistence baseline with dual rain-gauge QC.
+00:00:28,900 --> 00:00:57,000
+Here on the Live Station dashboard, we label our data source honestly: DEMO DATA mode,
+serving a deterministic persistence baseline with dual rain-gauge quality control.
 
 3
-00:00:30,000 --> 00:00:50,000
-Now let's test a severe weather event in Simulation Studio. Note that these scenarios are simulated—tagged simulated: true, never live readings.
-Selecting Torrential Downpour jumps 3-hour rain risk to 89% and wind to 9.2 m/s.
+00:00:57,500 --> 00:01:21,000
+Now let us stress-test a Storm in Simulation Studio. These scenarios are simulated—tagged simulated: true.
+Torrential Downpour jumps 3-hour rain risk to 89% and fires a warning advisory.
 
 4
-00:00:50,000 --> 00:01:15,000
-Our Decision Engine fires a rain-risk warning: delay spraying and harvest drying.
-Switching to QC Cross-Fail Anomaly shows dual rain gauges diverging by 12.5 mm, raising CROSS_FAIL instead of silently dropping data.
+00:01:21,500 --> 00:02:18,000
+Switching to QC Cross-Fail Anomaly: when the two rain gauges diverge by 12.5 mm,
+Sentinel flags CROSS_FAIL instead of silently dropping bad sensor data.
 
 5
-00:01:15,000 --> 00:01:38,000
-On Ask Sentinel, we ask in Kiswahili: "Je, inafaa kupulizia dawa za mimea leo?"
-Notice the Simulated scenario badge and conservative advice: SITISHA—hold spraying—citing 89% rain risk, 9.2 m/s wind, product label, and PPE.
+00:02:18,500 --> 00:02:43,500
+On Ask Sentinel in Kiswahili: SITISHA—hold spraying—with the Simulated scenario badge,
+89% rain risk, 9.2 m/s wind, product label, PPE, and expanded tool evidence.
 
 6
-00:01:38,000 --> 00:02:00,000
-Every cloud LLM response passes a numeric grounding gate with deterministic fallback.
-Expanding "Why this advice" reveals every endpoint and simulated value used.
+00:02:44,000 --> 00:03:03,000
+Alerts feed shows EAT windows; Farmer Dispatch previews the *384*96# USSD simulator
+showing the exact same Kiswahili SITISHA warning (Africa's Talking is on our roadmap).
 
 7
-00:02:00,000 --> 00:02:35,000
-In Farmer Dispatch, our in-browser *384*96# USSD and SMS simulator shows the same Kiswahili storm warning—SITISHA—plus voice readout.
-Live Africa's Talking and Safaricom integration is on our roadmap.
+00:03:03,500 --> 00:03:19,000
+The Irrigation Planner computes 7-day FAO-56 crop water balance,
+and the Catchment Map visualizes JKUAT and surrounding Juja farming sectors.
 
 8
-00:02:35,000 --> 00:03:15,000
-Finally, we evaluate honestly: on 17,520 hours of ERA5 historical surrogate data, 3h LightGBM achieves 0.41 PR-AUC vs 0.31 persistence, while 24h does not beat persistence.
-Our 36-prompt bilingual guardrail suite scores 100% grounding and refusal, with 123 passing tests. Thank you.
+00:03:19,500 --> 00:03:28,500
+Evaluated honestly on 17,520h ERA5 surrogate data: 3h LightGBM PR-AUC 0.41 vs 0.31 (24h does not beat persistence).
+36-prompt guardrail suite: 100% grounding & refusal; 123 tests pass. Thank you.
