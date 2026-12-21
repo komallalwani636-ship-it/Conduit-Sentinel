@@ -282,7 +282,7 @@ export function AskSentinel() {
                   Sentinel Agro-Engine · Telemetry Grounded
                 </p>
               )}
-              {msg.evidence?.some((ev) => ev.data_source === "simulation") && (
+              {msg.evidence?.some((ev) => ev.data_source?.toLowerCase().includes("simulation")) && (
                 <p
                   style={{
                     fontSize: 10,
