@@ -1,0 +1,13 @@
+﻿services:
+  - type: web
+    name: conduit-sentinel-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: FRONTEND_ORIGIN
+        value: https://conduit-sentinel-slayhacks.vercel.app
+      - key: PYTHONUNBUFFERED
+        value: "1"
