@@ -29,9 +29,7 @@ class AppStore:
         if self.using_real_gold and not self.gold.empty:
             self.rain_model.train(self.gold)
         self.rain_model_label = (
-            "LightGBM (trained on features.parquet)"
-            if self.rain_model.trained
-            else "demo mode: persistence baseline"
+            "LightGBM (trained on features.parquet)" if self.rain_model.trained else "demo mode: persistence baseline"
         )
         if "temp_sht_c" in self.silver.columns:
             self.anomaly.fit(self.silver["temp_sht_c"].dropna().tolist())

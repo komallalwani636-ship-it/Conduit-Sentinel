@@ -70,11 +70,7 @@ docs/narration.txt
 # ─────────────────────────────────────────────────────────────────────────────
 # docs/demo/ whitelist: ignore everything except lightweight assets/*.png|gif
 # ─────────────────────────────────────────────────────────────────────────────
-docs/demo/*
-!docs/demo/assets/
-docs/demo/assets/*
-!docs/demo/assets/*.png
-!docs/demo/assets/*.gif
+docs/demo/
 
 # ─────────────────────────────────────────────────────────────────────────────
 # IDE / OS / Local agent files

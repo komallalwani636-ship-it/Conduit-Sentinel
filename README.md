@@ -10,18 +10,17 @@ Hyper-local agro-meteorology decision support for JKUAT (Juja, Kenya) — turnin
 
 *Built for **SLAY HACKS 2026** (Devpost).*
 
-![Conduit Sentinel Live Station Dashboard](docs/screenshots/01-dashboard-live-station.png)
+![Conduit Sentinel Live Station Dashboard](docs/screenshots/01-live-station-top.png)
 
 ### Run It in 3 Commands (Zero API Keys)
 
 ```bash
-git clone <your-repo-url> && cd Conduit-Sentinel
+git clone https://github.com/komallalwani636-ship-it/Conduit-Sentinel.git && cd Conduit-Sentinel
 pip install -r requirements.txt
 bash scripts/start_demo.sh   # Windows PowerShell: .\scripts\start_demo.ps1
 ```
 Then open **`http://localhost:5173/?demo=1`** *(or run `docker compose up --build`)*.
 
-- **Demo Video:** VIDEO_URL_HERE — script in [`docs/demo-script.md`](docs/demo-script.md).
 - **Honest Limitations:**
   - **Demo serving:** Without `data/gold/features.parquet`, `/risk/rain` serves **`demo mode: persistence baseline`** on labelled `demo_climatology` data (not live Conduit telemetry).
   - **ML evaluation:** Walk-forward metrics (`3h PR-AUC 0.4127 vs 0.3147 persistence`) were measured offline on Open-Meteo ERA5 `historical_surrogate` data; on 24h (`0.2603 vs 0.3494`), LightGBM does not beat persistence.
@@ -129,15 +128,26 @@ The application runs end-to-end with **zero API keys** using labelled demo clima
 
 ## 5. Screenshots
 
-*(Add captured PNG screenshots to `docs/screenshots/` and link them here before final Devpost submission.)*
-
-Planned views:
-1. **Live Station Dashboard** (`/`) — telemetry cards, QC flags, 24h trends, 3D station rig, data-source badge.
-2. **Simulation Studio** — triggering Severe Storm and Sensor Fault scenarios with instant advisory updates.
-3. **Irrigation Planner** (`/irrigation`) — crop/stage selector and 7-day FAO-56 water-balance chart.
-4. **Catchment Map** (`/map`) — interactive Leaflet map around JKUAT / Juja.
-5. **Ask Sentinel** (`/ask`) — bilingual EN/Kiswahili Q&A showing deterministic offline engine response.
-6. **Farmer Dispatch Simulator** (`/dispatch`) — clearly labelled in-browser `*384*96#` USSD & SMS preview with speech readout.
+1. **Live Station — Top (3D Station & Sensor Readings)**
+   ![Live Station Top](docs/screenshots/01-live-station-top.png)
+2. **Live Station — 24h Trend Graphs**
+   ![Live Station 24h Trends](docs/screenshots/02-live-station-24h-trends.png)
+3. **Live Station — QC Flags, Water Balance & 3-Day Forecast**
+   ![Live Station QC and Advisories](docs/screenshots/03-live-station-qc-and-advisories.png)
+4. **Simulation Studio — Severe Storm (`89%` 3h Rain Risk)**
+   ![Simulation Studio Severe Storm](docs/screenshots/04-simulation-studio-severe-storm.png)
+5. **Dashboard — Sensor Fault (`CROSS_FAIL` Dual-Gauge Warning)**
+   ![Dashboard Sensor Fault Warnings](docs/screenshots/05-dashboard-sensor-fault-warnings.png)
+6. **Irrigation Planner — 7-Day FAO-56 Water-Balance Chart**
+   ![Irrigation Planner 7-Day Chart](docs/screenshots/06-irrigation-planner-7day-chart.png)
+7. **Catchment Map — JKUAT / Juja Tiles & Sector Markers**
+   ![Catchment Map](docs/screenshots/07-catchment-map-tiles-markers.png)
+8. **Ask Sentinel — Kiswahili Spray Advisory & Tool Evidence**
+   ![Ask Sentinel Kiswahili](docs/screenshots/08-ask-sentinel-kiswahili-evidence.png)
+9. **Farmer Dispatch — In-Browser `*384*96#` USSD & SMS Simulator**
+   ![Farmer Dispatch USSD/SMS](docs/screenshots/09-farmer-dispatch-ussd-sms.png)
+10. **Alerts Feed — Active Advisories & Speech Readout**
+   ![Alerts Feed](docs/screenshots/10-alerts-feed.png)
 
 ---
 
@@ -154,8 +164,8 @@ Planned views:
 ### Setup (Fresh Clone — Zero API Keys Required)
 
 ```bash
-# 1. Clone the repository (replace <your-repo-url> with your GitHub remote)
-git clone <your-repo-url>
+# 1. Clone the repository
+git clone https://github.com/komallalwani636-ship-it/Conduit-Sentinel.git
 cd Conduit-Sentinel
 
 # 2. Create Python virtual environment & install backend dependencies
@@ -218,14 +228,6 @@ Running `pytest -q` executes **123 tests** across `tests/`, including:
 
 ---
 
-## 7. Video
-
-VIDEO_URL_HERE
-
-A shot-by-shot outline lives in [`docs/demo-script.md`](docs/demo-script.md).
-
----
-
 ## Documentation
 
 - [`docs/data-dictionary.md`](docs/data-dictionary.md) — Schema & sensor definitions
@@ -234,8 +236,6 @@ A shot-by-shot outline lives in [`docs/demo-script.md`](docs/demo-script.md).
 - [`docs/responsible_ai.md`](docs/responsible_ai.md) — 36-prompt EN/Kiswahili eval, limitations, and safety framing
 - [`docs/deploy.md`](docs/deploy.md) — Free-tier Vercel/Netlify + Render/Fly deploy & `?demo=1` fallback
 - [`docs/impact.md`](docs/impact.md) — Defensible impact framing and explicit assumptions
-- [`docs/devpost.md`](docs/devpost.md) — Devpost submission copy
-- [`docs/demo-script.md`](docs/demo-script.md) — 3-minute demo video script
 
 ## Data Sources & Acknowledgements
 

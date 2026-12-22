@@ -137,7 +137,11 @@ def test_assistant_explains_active_storm_simulation():
             "simulation_context": {
                 "simulated": True,
                 "scenario": sim["scenario"],
-                "observations": {"timestamp_utc": sim["timestamp_utc"], "data_source": "simulation", "sensors": sim["sensors"]},
+                "observations": {
+                    "timestamp_utc": sim["timestamp_utc"],
+                    "data_source": "simulation",
+                    "sensors": sim["sensors"],
+                },
                 "rain_risk": {"p_rain_3h": sim["p_rain_3h"], "p_rain_24h": sim["p_rain_24h"]},
                 "irrigation": {
                     "et0_today_mm": sim["et0_today_mm"],

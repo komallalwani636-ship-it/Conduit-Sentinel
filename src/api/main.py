@@ -97,7 +97,11 @@ async def security_middleware(request: Request, call_next):
     while bucket and now - bucket[0] > 60:
         bucket.popleft()
 
-    limit = int(os.environ.get("RATE_LIMIT_LOCAL", "2000")) if ip in ("127.0.0.1", "localhost", "testclient") else int(os.environ.get("RATE_LIMIT_PER_MIN", "60"))
+    limit = (
+        int(os.environ.get("RATE_LIMIT_LOCAL", "2000"))
+        if ip in ("127.0.0.1", "localhost", "testclient")
+        else int(os.environ.get("RATE_LIMIT_PER_MIN", "60"))
+    )
     if len(bucket) >= limit:
         retry = int(max(1, 60 - (now - bucket[0])))
         return JSONResponse(

@@ -26,17 +26,27 @@ def test_rain_info_rule():
 def test_rain_tier_boundaries():
     engine = DecisionEngine()
     # 0.29 with low 24h -> no rain advisory; with high 24h -> info
-    assert [a for a in engine.evaluate({"p_rain_3h": 0.29, "p_rain_24h": 0.50, "water_balance": 0}) if a.type == "rain_risk"] == []
-    r_info = [a for a in engine.evaluate({"p_rain_3h": 0.29, "p_rain_24h": 0.51, "water_balance": 0}) if a.type == "rain_risk"]
+    assert [
+        a for a in engine.evaluate({"p_rain_3h": 0.29, "p_rain_24h": 0.50, "water_balance": 0}) if a.type == "rain_risk"
+    ] == []
+    r_info = [
+        a for a in engine.evaluate({"p_rain_3h": 0.29, "p_rain_24h": 0.51, "water_balance": 0}) if a.type == "rain_risk"
+    ]
     assert len(r_info) == 1 and r_info[0].severity == "info"
 
     # 0.30 and 0.49 -> watch (even if p24 > 0.50, watch takes precedence over info)
     for p3 in (0.30, 0.49):
-        r_watch = [a for a in engine.evaluate({"p_rain_3h": p3, "p_rain_24h": 0.80, "water_balance": 0}) if a.type == "rain_risk"]
+        r_watch = [
+            a
+            for a in engine.evaluate({"p_rain_3h": p3, "p_rain_24h": 0.80, "water_balance": 0})
+            if a.type == "rain_risk"
+        ]
         assert len(r_watch) == 1 and r_watch[0].severity == "watch"
 
     # 0.50 -> warning
-    r_warn = [a for a in engine.evaluate({"p_rain_3h": 0.50, "p_rain_24h": 0.10, "water_balance": 0}) if a.type == "rain_risk"]
+    r_warn = [
+        a for a in engine.evaluate({"p_rain_3h": 0.50, "p_rain_24h": 0.10, "water_balance": 0}) if a.type == "rain_risk"
+    ]
     assert len(r_warn) == 1 and r_warn[0].severity == "warning"
 
 

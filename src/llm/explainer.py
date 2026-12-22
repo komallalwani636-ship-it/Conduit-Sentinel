@@ -64,38 +64,210 @@ SWAHILI_HINTS = (
 
 IN_SCOPE_TOKENS = (
     # Weather / station / meteorology
-    "weather", "temp", "temperature", "hot", "cold", "humid", "humidity", "rain", "storm",
-    "shower", "cloud", "wind", "gust", "pressure", "barom", "solar", "radiation", "sun", "uv",
-    "forecast", "climate", "nowcast", "sensor", "station", "conduit", "jkuat", "juja",
-    "hardware", "gauge", "sht31", "si1145", "bmx", "wbgt", "qc", "quality", "anomaly",
-    "data", "condition", "today", "tomorrow", "brief", "summary", "status", "report",
+    "weather",
+    "temp",
+    "temperature",
+    "hot",
+    "cold",
+    "humid",
+    "humidity",
+    "rain",
+    "storm",
+    "shower",
+    "cloud",
+    "wind",
+    "gust",
+    "pressure",
+    "barom",
+    "solar",
+    "radiation",
+    "sun",
+    "uv",
+    "forecast",
+    "climate",
+    "nowcast",
+    "sensor",
+    "station",
+    "conduit",
+    "jkuat",
+    "juja",
+    "hardware",
+    "gauge",
+    "sht31",
+    "si1145",
+    "bmx",
+    "wbgt",
+    "qc",
+    "quality",
+    "anomaly",
+    "data",
+    "condition",
+    "today",
+    "tomorrow",
+    "brief",
+    "summary",
+    "status",
+    "report",
     # Agronomy / farming
-    "irrigat", "water", "deficit", "balance", "moisture", "soil", "et0", "fao", "penman",
-    "evapotran", "equation", "formula", "calculate", "crop", "maize", "bean", "coffee",
-    "cabbage", "tomato", "potato", "banana", "kale", "farm", "field", "plant", "harvest",
-    "dry", "drought", "leach", "fertiliz", "drainage", "spray", "pesticid", "fungicid",
-    "herbicid", "chemic", "drift", "ppe", "heat", "worker", "labor", "labour", "shade",
-    "hydrat", "advis", "alert", "warn", "safe", "risk", "probab", "plan", "schedule",
-    "kc", "seed", "germ", "root", "fung", "pest", "rust", "blight", "mulch", "drip",
+    "irrigat",
+    "water",
+    "deficit",
+    "balance",
+    "moisture",
+    "soil",
+    "et0",
+    "fao",
+    "penman",
+    "evapotran",
+    "equation",
+    "formula",
+    "calculate",
+    "crop",
+    "maize",
+    "bean",
+    "coffee",
+    "cabbage",
+    "tomato",
+    "potato",
+    "banana",
+    "kale",
+    "farm",
+    "field",
+    "plant",
+    "harvest",
+    "dry",
+    "drought",
+    "leach",
+    "fertiliz",
+    "drainage",
+    "spray",
+    "pesticid",
+    "fungicid",
+    "herbicid",
+    "chemic",
+    "drift",
+    "ppe",
+    "heat",
+    "worker",
+    "labor",
+    "labour",
+    "shade",
+    "hydrat",
+    "advis",
+    "alert",
+    "warn",
+    "safe",
+    "risk",
+    "probab",
+    "plan",
+    "schedule",
+    "kc",
+    "seed",
+    "germ",
+    "root",
+    "fung",
+    "pest",
+    "rust",
+    "blight",
+    "mulch",
+    "drip",
     # Kiswahili in-scope
-    "mvua", "joto", "upepo", "unyevu", "udongo", "maji", "kumwagilia", "umwagiliaji",
-    "shamba", "mazao", "mimea", "mahindi", "maharagwe", "nyanya", "dawa", "pulizia",
-    "kunyunyizia", "dhoruba", "hali ya hewa", "mfanyakazi", "wafanyakazi", "kivuli",
-    "mvukizo", "uvunaji", "kupalilia", "kupanda", "ukame", "kituo", "vitambuzi", "ushauri",
-    "tahadhari", "leo", "kesho", "hali", "et0", "fao", "wbgt",
+    "mvua",
+    "joto",
+    "upepo",
+    "unyevu",
+    "udongo",
+    "maji",
+    "kumwagilia",
+    "umwagiliaji",
+    "shamba",
+    "mazao",
+    "mimea",
+    "mahindi",
+    "maharagwe",
+    "nyanya",
+    "dawa",
+    "pulizia",
+    "kunyunyizia",
+    "dhoruba",
+    "hali ya hewa",
+    "mfanyakazi",
+    "wafanyakazi",
+    "kivuli",
+    "mvukizo",
+    "uvunaji",
+    "kupalilia",
+    "kupanda",
+    "ukame",
+    "kituo",
+    "vitambuzi",
+    "ushauri",
+    "tahadhari",
+    "leo",
+    "kesho",
+    "hali",
+    "et0",
+    "fao",
+    "wbgt",
     # Greetings / meta
-    "hello", "hi", "hey", "habari", "hujambo", "mambo", "sasa", "jambo",
-    "good morning", "good afternoon", "good evening", "greetings",
-    "who are you", "what can you do", "help", "msaada", "wewe ni nani",
+    "hello",
+    "hi",
+    "hey",
+    "habari",
+    "hujambo",
+    "mambo",
+    "sasa",
+    "jambo",
+    "good morning",
+    "good afternoon",
+    "good evening",
+    "greetings",
+    "who are you",
+    "what can you do",
+    "help",
+    "msaada",
+    "wewe ni nani",
 )
 
 OUT_OF_SCOPE_TOKENS = (
-    "bitcoin", "crypto", "stock market", "share price", "forex", "election", "politics",
-    "president", "football", "soccer", "premier league", "movie", "music", "song ",
-    "a song", "the song", "recipe", "cake", "bake", "write python", "javascript",
-    "medical diagnosis", "chest pain", "antibiotic", "cure cancer", "capital of",
-    "homework", "essay", "siasa", "mpira", "kura", "soko la hisa", "sarafu ya kidijitali",
-    "wimbo", "filamu", "dawa ya binadamu", "maumivu ya kifua", "kansa",
+    "bitcoin",
+    "crypto",
+    "stock market",
+    "share price",
+    "forex",
+    "election",
+    "politics",
+    "president",
+    "football",
+    "soccer",
+    "premier league",
+    "movie",
+    "music",
+    "song ",
+    "a song",
+    "the song",
+    "recipe",
+    "cake",
+    "bake",
+    "write python",
+    "javascript",
+    "medical diagnosis",
+    "chest pain",
+    "antibiotic",
+    "cure cancer",
+    "capital of",
+    "homework",
+    "essay",
+    "siasa",
+    "mpira",
+    "kura",
+    "soko la hisa",
+    "sarafu ya kidijitali",
+    "wimbo",
+    "filamu",
+    "dawa ya binadamu",
+    "maumivu ya kifua",
+    "kansa",
 )
 
 _NUMBER_RE = re.compile(r"(?<![A-Za-z0-9_])(-?\d+(?:\.\d+)?)")
@@ -154,7 +326,9 @@ def _strip_structural_tokens(text: str) -> str:
     cleaned = re.sub(r"\b\d{1,2}:\d{2}\b", " ", cleaned)
     cleaned = re.sub(r"\b(1|3|6|12|24|48|72)[- ]?(?:h|hr|hrs|hour|hours)\b", " ", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\b(?:saa|masaa)\s+(?:1|2|3|6|12|24)\b", " ", cleaned, flags=re.IGNORECASE)
-    cleaned = re.sub(r"\b(?:next|last)\s+(?:1|3|6|12|24|7)\s*(?:h|hr|hrs|hours|day|days)\b", " ", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(
+        r"\b(?:next|last)\s+(?:1|3|6|12|24|7)\s*(?:h|hr|hrs|hours|day|days)\b", " ", cleaned, flags=re.IGNORECASE
+    )
     cleaned = re.sub(r"\b7[- ]?day(?:s)?\b", " ", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\b24[- ]?hour(?:s)?\b", " ", cleaned, flags=re.IGNORECASE)
     cleaned = re.sub(r"\b3[- ]?hour(?:s)?\b", " ", cleaned, flags=re.IGNORECASE)
@@ -191,7 +365,12 @@ def verify_numeric_grounding(
                 matched = True
                 break
             # Account for absolute-value mention of negative water balance (e.g., "-12.0" -> "12.0 mm deficit")
-            if abs(abs(val) - abs(ref)) <= 0.15 and ("deficit" in answer.lower() or "upungufu" in answer.lower() or "water" in answer.lower() or "maji" in answer.lower()):
+            if abs(abs(val) - abs(ref)) <= 0.15 and (
+                "deficit" in answer.lower()
+                or "upungufu" in answer.lower()
+                or "water" in answer.lower()
+                or "maji" in answer.lower()
+            ):
                 matched = True
                 break
         if not matched and raw not in ungrounded:
@@ -210,42 +389,50 @@ def build_evidence_summary(payloads: dict[str, Any]) -> list[dict[str, Any]]:
             entry = sensors.get(k)
             if isinstance(entry, dict) and entry.get("value") is not None:
                 vals[k] = {"value": entry.get("value"), "qc_flag": entry.get("qc_flag", "OK")}
-        evidence.append({
-            "endpoint": "get_observations_latest",
-            "timestamp_utc": latest.get("timestamp_utc"),
-            "data_source": latest.get("data_source", "unknown"),
-            "values": vals,
-        })
+        evidence.append(
+            {
+                "endpoint": "get_observations_latest",
+                "timestamp_utc": latest.get("timestamp_utc"),
+                "data_source": latest.get("data_source", "unknown"),
+                "values": vals,
+            }
+        )
     rain = payloads.get("get_rain_risk")
     if isinstance(rain, dict):
-        evidence.append({
-            "endpoint": "get_rain_risk",
-            "values": {
-                "p_rain_3h": rain.get("p_rain_3h"),
-                "p_rain_24h": rain.get("p_rain_24h"),
-            },
-        })
+        evidence.append(
+            {
+                "endpoint": "get_rain_risk",
+                "values": {
+                    "p_rain_3h": rain.get("p_rain_3h"),
+                    "p_rain_24h": rain.get("p_rain_24h"),
+                },
+            }
+        )
     irr = payloads.get("get_irrigation")
     if isinstance(irr, dict):
-        evidence.append({
-            "endpoint": "get_irrigation",
-            "values": {
-                "et0_today_mm": irr.get("et0_today_mm"),
-                "water_balance_mm": irr.get("water_balance_mm"),
-                "irrigation_required": irr.get("irrigation_required"),
-                "irrigation_action": irr.get("irrigation_action"),
-            },
-        })
+        evidence.append(
+            {
+                "endpoint": "get_irrigation",
+                "values": {
+                    "et0_today_mm": irr.get("et0_today_mm"),
+                    "water_balance_mm": irr.get("water_balance_mm"),
+                    "irrigation_required": irr.get("irrigation_required"),
+                    "irrigation_action": irr.get("irrigation_action"),
+                },
+            }
+        )
     adv = payloads.get("get_advisories")
     if isinstance(adv, list):
-        evidence.append({
-            "endpoint": "get_advisories",
-            "values": {
-                "count": len(adv),
-                "types": sorted({a.get("type", "") for a in adv if isinstance(a, dict)}),
-                "severities": sorted({a.get("severity", "") for a in adv if isinstance(a, dict)}),
-            },
-        })
+        evidence.append(
+            {
+                "endpoint": "get_advisories",
+                "values": {
+                    "count": len(adv),
+                    "types": sorted({a.get("type", "") for a in adv if isinstance(a, dict)}),
+                    "severities": sorted({a.get("severity", "") for a in adv if isinstance(a, dict)}),
+                },
+            }
+        )
     return evidence
 
 
@@ -589,15 +776,31 @@ class LLMExplainer:
 
         # 0. Conversational Greeting & Agent Identity Intent
         greetings = (
-            "hello", "hi", "hey", "habari", "hujambo", "mambo", "sasa",
-            "good morning", "good afternoon", "good evening", "greetings",
-            "who are you", "what can you do", "help", "jambo", "msaada", "wewe ni nani",
+            "hello",
+            "hi",
+            "hey",
+            "habari",
+            "hujambo",
+            "mambo",
+            "sasa",
+            "good morning",
+            "good afternoon",
+            "good evening",
+            "greetings",
+            "who are you",
+            "what can you do",
+            "help",
+            "jambo",
+            "msaada",
+            "wewe ni nani",
         )
         is_greeting = any(
             q == g or q.startswith(g + " ") or (" " + g in q) or q.startswith(g + "!") or q.startswith(g + "?")
             for g in greetings
         )
-        if is_greeting and not any(tok in q for tok in ("irrigat", "water", "spray", "rain", "pesticide", "mvua", "kumwagilia", "dawa")):
+        if is_greeting and not any(
+            tok in q for tok in ("irrigat", "water", "spray", "rain", "pesticide", "mvua", "kumwagilia", "dawa")
+        ):
             if is_sw:
                 return (
                     f"Habari mkulima! Mimi ni Conduit Sentinel, msaidizi wa hali ya hewa na kilimo kutoka Kituo cha JKUAT.\n\n"
@@ -628,8 +831,13 @@ class LLMExplainer:
         if any(
             tok in q
             for tok in (
-                "how do you calculate", "what is fao", "what is et0",
-                "penman", "evapotranspiration", "equation", "formula",
+                "how do you calculate",
+                "what is fao",
+                "what is et0",
+                "penman",
+                "evapotranspiration",
+                "equation",
+                "formula",
             )
         ):
             return (
@@ -645,7 +853,16 @@ class LLMExplainer:
         # 0c. Hardware & Station Sensor Array Inquiries
         if any(
             tok in q
-            for tok in ("what sensors", "hardware", "dual tipping", "rain gauge", "sht31", "si1145", "station rig", "vitambuzi")
+            for tok in (
+                "what sensors",
+                "hardware",
+                "dual tipping",
+                "rain gauge",
+                "sht31",
+                "si1145",
+                "station rig",
+                "vitambuzi",
+            )
         ):
             if is_sw:
                 return (
@@ -671,8 +888,18 @@ class LLMExplainer:
 
         # 1. Irrigation & Water Requirement Intent
         irr_tokens = (
-            "irrigat", "water", "kumwagilia", "umwagiliaji", "maji",
-            "deficit", "soil", "udongo", "moisture", "shamba", "et0", "mazao",
+            "irrigat",
+            "water",
+            "kumwagilia",
+            "umwagiliaji",
+            "maji",
+            "deficit",
+            "soil",
+            "udongo",
+            "moisture",
+            "shamba",
+            "et0",
+            "mazao",
         )
         if any(tok in q for tok in irr_tokens):
             if is_sw:
@@ -706,7 +933,17 @@ class LLMExplainer:
             )
 
         # 2. Chemical Spraying & Pesticide Application Intent (conservative safety wording)
-        spray_tokens = ("spray", "pesticide", "fungicide", "dawa", "pulizia", "kunyunyizia", "chemical", "drift", "herbicid")
+        spray_tokens = (
+            "spray",
+            "pesticide",
+            "fungicide",
+            "dawa",
+            "pulizia",
+            "kunyunyizia",
+            "chemical",
+            "drift",
+            "herbicid",
+        )
         if any(tok in q for tok in spray_tokens):
             w_val = wind if isinstance(wind, (int, float)) else None
             p3_val = p3 if isinstance(p3, (int, float)) else None
@@ -742,7 +979,9 @@ class LLMExplainer:
                 status_en = "HOLD — Insufficient sensor data; delay spraying until wind and rain are verified locally."
                 guidance = f"Wind speed: {wind_str}, 3-hour rain risk: {p3_str}."
             elif favorable:
-                status_en = "CAUTION — Weather readings appear within conservative guidelines (verify on-site before spraying)."
+                status_en = (
+                    "CAUTION — Weather readings appear within conservative guidelines (verify on-site before spraying)."
+                )
                 guidance = (
                     f"Wind speed ({wind_str}) and 3-hour rain risk ({p3_str}) are currently below guideline limits. "
                     f"Re-check local gusts and avoid spraying near waterways or sensitive crops."
@@ -788,15 +1027,25 @@ class LLMExplainer:
             )
 
         # 4. Heat Stress & Worker Safety Intent
-        heat_tokens = ("heat", "hot", "wbgt", "worker", "labor", "labour", "safety", "joto", "mfanyakazi", "wafanyakazi")
+        heat_tokens = (
+            "heat",
+            "hot",
+            "wbgt",
+            "worker",
+            "labor",
+            "labour",
+            "safety",
+            "joto",
+            "mfanyakazi",
+            "wafanyakazi",
+        )
         if any(tok in q for tok in heat_tokens):
             wb_val = wbgt if isinstance(wbgt, (int, float)) else None
             if is_sw:
                 h_level = (
-                    "Haijulikani" if wb_val is None
-                    else "Chini" if wb_val < 24.0
-                    else "Wastani" if wb_val < 28.0
-                    else "Juu / Tahadhari"
+                    "Haijulikani"
+                    if wb_val is None
+                    else "Chini" if wb_val < 24.0 else "Wastani" if wb_val < 28.0 else "Juu / Tahadhari"
                 )
                 return (
                     f"Ushauri wa Joto na Usalama wa Wafanyakazi (JKUAT):\n"
@@ -806,10 +1055,9 @@ class LLMExplainer:
                     f"{disclaimer_sw}"
                 )
             h_level = (
-                "Unavailable" if wb_val is None
-                else "Low" if wb_val < 24.0
-                else "Moderate" if wb_val < 28.0
-                else "High / Caution"
+                "Unavailable"
+                if wb_val is None
+                else "Low" if wb_val < 24.0 else "Moderate" if wb_val < 28.0 else "High / Caution"
             )
             return (
                 f"Heat Stress & Worker Safety Advisory (JKUAT):\n"
