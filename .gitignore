@@ -2,63 +2,84 @@
 # Secrets & credentials — NEVER commit these
 # ─────────────────────────────────────────────────────────────────────────────
 .env
+web/.env
 *.key
 *.pem
 **/secrets/
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Python
+# Python / Caches / Logs
 # ─────────────────────────────────────────────────────────────────────────────
 __pycache__/
 *.pyc
 *.pyo
 .pytest_cache/
+.hypothesis/
+.ruff_cache/
 *.egg-info/
 dist/
 build/
 .eggs/
-
-# ─────────────────────────────────────────────────────────────────────────────
-# Virtual environments
-# ─────────────────────────────────────────────────────────────────────────────
 venv/
 .venv/
 env/
+mlruns/
+*.log
+test_results.txt
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Data layer (keep directory structure via .gitkeep, ignore Parquet files)
+# Node / Frontend build artifacts
+# ─────────────────────────────────────────────────────────────────────────────
+node_modules/
+web/dist/
+web/npm_ci.log
+npm_ci.log
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Data & model binaries (keep .gitkeep & small metadata / model_card.md)
 # ─────────────────────────────────────────────────────────────────────────────
 data/bronze/*.parquet
 data/bronze/*.csv
 data/silver/*.parquet
+data/silver/*.csv
 data/gold/*.parquet
+data/gold/*.csv
+models/**/*.pkl
+models/**/*.joblib
+models/**/*.bin
+models/**/*.pt
+models/**/*.onnx
+models/**/*.cbm
 
 # ─────────────────────────────────────────────────────────────────────────────
-# MLflow
+# Video production tooling & media (NEVER push to repo)
 # ─────────────────────────────────────────────────────────────────────────────
-mlruns/
+scripts/record_demo.py
+scripts/generate_narration.py
+scripts/build_demo_audio.py
+scripts/write_synced_captions.py
+docs/captions.srt
+docs/narration.txt
+*.mp4
+*.webm
+*.mov
+*.wav
+*.mp3
+*.srt
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Node / frontend
+# docs/demo/ whitelist: ignore everything except lightweight assets/*.png|gif
 # ─────────────────────────────────────────────────────────────────────────────
-node_modules/
-web/dist/
-web/.env
-web/npm_ci.log
-npm_ci.log
-docs/demo/
+docs/demo/*
+!docs/demo/assets/
+docs/demo/assets/*
+!docs/demo/assets/*.png
+!docs/demo/assets/*.gif
 
 # ─────────────────────────────────────────────────────────────────────────────
-# IDE
+# IDE / OS / Local agent files
 # ─────────────────────────────────────────────────────────────────────────────
 .vscode/
 .idea/
-
-# ─────────────────────────────────────────────────────────────────────────────
-# macOS & Local Caches
-# ─────────────────────────────────────────────────────────────────────────────
 .DS_Store
-.hypothesis/
 .kiro/
-.ruff_cache/
-test_results.txt

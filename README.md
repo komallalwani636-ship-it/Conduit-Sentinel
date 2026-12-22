@@ -21,7 +21,7 @@ bash scripts/start_demo.sh   # Windows PowerShell: .\scripts\start_demo.ps1
 ```
 Then open **`http://localhost:5173/?demo=1`** *(or run `docker compose up --build`)*.
 
-- **Demo Video:** *(Add 3-minute YouTube/Vimeo link here)* — script & narration in [`docs/demo-script.md`](docs/demo-script.md) and [`docs/narration.txt`](docs/narration.txt).
+- **Demo Video:** VIDEO_URL_HERE — script in [`docs/demo-script.md`](docs/demo-script.md).
 - **Honest Limitations:**
   - **Demo serving:** Without `data/gold/features.parquet`, `/risk/rain` serves **`demo mode: persistence baseline`** on labelled `demo_climatology` data (not live Conduit telemetry).
   - **ML evaluation:** Walk-forward metrics (`3h PR-AUC 0.4127 vs 0.3147 persistence`) were measured offline on Open-Meteo ERA5 `historical_surrogate` data; on 24h (`0.2603 vs 0.3494`), LightGBM does not beat persistence.
@@ -220,7 +220,7 @@ Running `pytest -q` executes **123 tests** across `tests/`, including:
 
 ## 7. Video
 
-*(Add your 3-minute Devpost demo video URL here — YouTube / Vimeo.)*
+VIDEO_URL_HERE
 
 A shot-by-shot outline lives in [`docs/demo-script.md`](docs/demo-script.md).
 
